@@ -1,0 +1,1245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MotorMania Inventory CSV & Excel Cleaner</title>
+  <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- SheetJS for CSV, XLS, and XLSX parsing -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            mm: {
+              canvas: '#F4F6F9',
+              card: '#FFFFFF',
+              border: '#E2E8F0',
+              blue: '#0066FF',
+              blueHover: '#0052CC',
+              blueSoft: '#EFF6FF',
+              ink: '#0F172A',
+              muted: '#64748B',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Clean POS scrollbar styling */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F1F5F9;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+    /* Inline editable table inputs */
+    .cell-input {
+      background: transparent;
+      border: 1px solid transparent;
+      transition: all 0.15s ease;
+    }
+    .cell-input:hover {
+      background: #F8FAFC;
+      border-color: #E2E8F0;
+    }
+    .cell-input:focus {
+      background: #FFFFFF;
+      border-color: #0066FF;
+      box-shadow: 0 0 0 2px rgba(0, 102, 255, 0.14);
+      outline: none;
+    }
+  </style>
+</head>
+<body class="bg-[#F4F6F9] text-slate-900 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Sticky Top Navigation Bar -->
+  <header class="bg-white/95 backdrop-blur-md border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-2xl bg-[#0066FF] text-white flex items-center justify-center font-extrabold text-sm tracking-tight shadow-sm shadow-blue-600/20 shrink-0">
+          MM
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base font-extrabold text-slate-900 tracking-tight truncate">MotorMania Inventory Cleaner</h1>
+            <span class="hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-[#0066FF] border border-blue-200">
+              motormania.mv Schema
+            </span>
+          </div>
+          <p class="text-[11px] font-medium text-slate-500 hidden sm:block truncate">
+            Converts POS exports (.csv / .xls / .xlsx) into deduplicated 8-column clean_inventory.csv
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="loadSampleBtn" type="button" class="px-3 py-2 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-full transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5 text-[#0066FF]" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
+          </svg>
+          <span>Load Sample POS</span>
+        </button>
+
+        <button id="copyCsvBtn" type="button" disabled class="px-3.5 py-2 text-xs font-bold text-[#0066FF] bg-[#EFF6FF] hover:bg-blue-100 border border-blue-200/80 disabled:opacity-40 disabled:pointer-events-none rounded-full transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+          </svg>
+          <span class="hidden md:inline">Copy CSV</span>
+        </button>
+
+        <button id="downloadCsvBtn" type="button" disabled class="px-4 py-2 text-xs font-extrabold text-white bg-[#0066FF] hover:bg-[#0052CC] disabled:opacity-40 disabled:pointer-events-none rounded-full shadow-sm shadow-blue-600/20 transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span>Download clean_inventory.csv</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-5">
+
+    <!-- Top Control Grid: File Upload + Cleaning Rules -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+      <!-- Left: Multi-Format Dropzone & Workbook Sheet Picker -->
+      <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">1. Import POS Export</h2>
+            <span id="fileBadge" class="text-[11px] font-mono font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 truncate max-w-[220px]">
+              Waiting for file
+            </span>
+          </div>
+
+          <label id="dropZone" for="fileInput" class="border-2 border-dashed border-slate-300 hover:border-[#0066FF] hover:bg-[#EFF6FF]/40 rounded-2xl p-6 text-center cursor-pointer transition flex flex-col items-center justify-center min-h-[152px]">
+            <input id="fileInput" type="file" accept=".csv,.xls,.xlsx" class="hidden" />
+            <div class="w-11 h-11 rounded-2xl bg-[#EFF6FF] text-[#0066FF] flex items-center justify-center mb-2.5 border border-blue-100">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+              </svg>
+            </div>
+            <p class="text-sm font-bold text-slate-900">
+              Drop <span class="text-[#0066FF]">.csv</span>, <span class="text-[#0066FF]">.xls</span>, or <span class="text-[#0066FF]">.xlsx</span> file here
+            </p>
+            <p class="text-[11px] text-slate-500 mt-1">
+              Auto-detects Excel workbooks saved as .csv • Defaults to "Inventory Export" tab
+            </p>
+          </label>
+        </div>
+
+        <!-- Workbook Sheet Selector -->
+        <div id="sheetSelectorWrap" class="hidden mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-3">
+          <label for="sheetSelect" class="text-xs font-bold text-slate-600 whitespace-nowrap">Worksheet Tab:</label>
+          <select id="sheetSelect" class="flex-1 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:border-[#0066FF]"></select>
+        </div>
+      </div>
+
+      <!-- Right: Storefront Normalization & Extraction Controls -->
+      <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">2. Storefront Normalization Rules</h2>
+            <button id="toggleCustomRuleBtn" type="button" class="text-xs font-bold text-[#0066FF] hover:text-[#0052CC] flex items-center gap-1">
+              <span>+ Custom BikeModel / Typo Rule</span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <!-- Stock Balance Column Selector -->
+            <div>
+              <label for="stockSourceSelect" class="block text-[11px] font-bold text-slate-600 mb-1">Stock Column Source</label>
+              <select id="stockSourceSelect" class="w-full text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:border-[#0066FF]">
+                <option value="outlet" selected>This Outlet Stock Balance</option>
+                <option value="motormania">MotorMania Stock Balance</option>
+                <option value="sum">Combined (Sum Both)</option>
+              </select>
+            </div>
+
+            <!-- Unmatched BikeModel Behavior -->
+            <div>
+              <label for="unmatchedModelSelect" class="block text-[11px] font-bold text-slate-600 mb-1">If No BikeModel Matched</label>
+              <select id="unmatchedModelSelect" class="w-full text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:border-[#0066FF]">
+                <option value="UNIVERSAL" selected>Default to UNIVERSAL</option>
+                <option value="BLANK">Leave Blank ('')</option>
+              </select>
+            </div>
+
+            <!-- Optional Image URL Pattern -->
+            <div>
+              <label for="imagePatternInput" class="block text-[11px] font-bold text-slate-600 mb-1">Optional Image URL Template</label>
+              <input id="imagePatternInput" type="text" placeholder="Blank by default (e.g. /img/{SKU}.jpg)" class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#0066FF]" />
+            </div>
+          </div>
+
+          <!-- Toggle Checkboxes -->
+          <div class="mt-4 pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <label class="flex items-center gap-2 cursor-pointer select-none">
+              <input id="removeZeroStockCheck" type="checkbox" checked class="w-4 h-4 rounded text-[#0066FF] border-slate-300 focus:ring-[#0066FF]" />
+              <span class="text-xs font-semibold text-slate-700">Remove 0-stock rows</span>
+            </label>
+
+            <label class="flex items-center gap-2 cursor-pointer select-none">
+              <input id="mergeDuplicatesCheck" type="checkbox" checked class="w-4 h-4 rounded text-[#0066FF] border-slate-300 focus:ring-[#0066FF]" />
+              <span class="text-xs font-semibold text-slate-700">Merge duplicate variants</span>
+            </label>
+
+            <label class="flex items-center gap-2 cursor-pointer select-none">
+              <input id="stripVariantCheck" type="checkbox" checked class="w-4 h-4 rounded text-[#0066FF] border-slate-300 focus:ring-[#0066FF]" />
+              <span class="text-xs font-semibold text-slate-700">Strip Variant from Name</span>
+            </label>
+
+            <label class="flex items-center gap-2 cursor-pointer select-none">
+              <input id="fixTyposCheck" type="checkbox" checked class="w-4 h-4 rounded text-[#0066FF] border-slate-300 focus:ring-[#0066FF]" />
+              <span class="text-xs font-semibold text-slate-700">Auto-fix POS typos</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Collapsible Custom Rule Manager (BikeModel & Typo Rules) -->
+        <div id="customRulePanel" class="hidden mt-4 pt-3 border-t border-slate-100 bg-slate-50 rounded-2xl p-3.5 space-y-2.5">
+          <div class="flex flex-wrap items-end gap-2">
+            <div class="w-36">
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Rule Type</label>
+              <select id="customRuleType" class="w-full text-xs font-semibold bg-white border border-slate-200 rounded-xl px-2.5 py-1.5">
+                <option value="bikemodel">Keyword → BikeModel</option>
+                <option value="typo">Typo → Replacement</option>
+                <option value="variant">Keyword → Variant</option>
+              </select>
+            </div>
+            <div class="flex-1 min-w-[140px]">
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Match Text / Typo</label>
+              <input id="customKeywordInput" type="text" placeholder="e.g. PCX160 or RACHING" class="w-full text-xs bg-white border border-slate-200 rounded-xl px-3 py-1.5" />
+            </div>
+            <div class="flex-1 min-w-[140px]">
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Normalized Output</label>
+              <input id="customTargetValue" type="text" placeholder="e.g. HONDA PCX 160 or RACING" class="w-full text-xs bg-white border border-slate-200 rounded-xl px-3 py-1.5" />
+            </div>
+            <button id="addCustomRuleBtn" type="button" class="px-3.5 py-1.5 text-xs font-bold bg-[#0066FF] text-white rounded-xl hover:bg-[#0052CC] transition">
+              Add Rule
+            </button>
+          </div>
+          <div id="activeCustomRulesList" class="flex flex-wrap gap-1.5"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Live Summary KPI Cards -->
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
+        <p class="text-[11px] font-bold text-slate-500">Total Rows Read</p>
+        <p id="kpiTotalSource" class="text-xl sm:text-2xl font-extrabold font-mono text-slate-900 mt-1">0</p>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
+        <p class="text-[11px] font-bold text-slate-500">Removed 0-Stock</p>
+        <p id="kpiRemoved" class="text-xl sm:text-2xl font-extrabold font-mono text-rose-600 mt-1">0</p>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
+        <p class="text-[11px] font-bold text-slate-500">Clean Rows Ready</p>
+        <p id="kpiFinalRows" class="text-xl sm:text-2xl font-extrabold font-mono text-emerald-600 mt-1">0</p>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
+        <p class="text-[11px] font-bold text-slate-500">Unique Product Groups</p>
+        <p id="kpiUniqueGroups" class="text-xl sm:text-2xl font-extrabold font-mono text-[#0066FF] mt-1">0</p>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
+        <p class="text-[11px] font-bold text-slate-500">Total Stock Units</p>
+        <p id="kpiTotalUnits" class="text-xl sm:text-2xl font-extrabold font-mono text-slate-900 mt-1">0</p>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
+        <p class="text-[11px] font-bold text-slate-500">Needs Review</p>
+        <p id="kpiNeedsReview" class="text-xl sm:text-2xl font-extrabold font-mono text-amber-600 mt-1">0</p>
+      </div>
+    </div>
+
+    <!-- Preview & Inline Editor Card -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden flex flex-col">
+
+      <!-- Toolbar: View Tabs, Search & BikeModel Filter -->
+      <div class="p-4 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3 bg-slate-50/60">
+        <!-- View Tabs -->
+        <div class="inline-flex bg-slate-200/80 p-1 rounded-full self-start">
+          <button type="button" data-tab="clean" class="tab-btn px-3.5 py-1.5 text-xs font-extrabold rounded-full bg-white text-slate-900 shadow-2xs transition">
+            Clean Export (<span id="tabCleanCount">0</span>)
+          </button>
+          <button type="button" data-tab="review" class="tab-btn px-3.5 py-1.5 text-xs font-bold rounded-full text-slate-600 hover:text-slate-900 transition">
+            Needs Review (<span id="tabReviewCount">0</span>)
+          </button>
+          <button type="button" data-tab="removed" class="tab-btn px-3.5 py-1.5 text-xs font-bold rounded-full text-slate-600 hover:text-slate-900 transition">
+            Removed 0-Stock (<span id="tabRemovedCount">0</span>)
+          </button>
+        </div>
+
+        <!-- Search & BikeModel Filter -->
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="relative flex-1 sm:w-64">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            <input id="searchInput" type="text" placeholder="Search SKU, Group, Name, BikeModel..." class="w-full pl-9 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-full focus:outline-none focus:border-[#0066FF]" />
+          </div>
+
+          <select id="modelFilterSelect" class="text-xs font-bold bg-white border border-slate-200 rounded-full px-3.5 py-1.5 text-slate-700 focus:outline-none focus:border-[#0066FF]">
+            <option value="ALL">All BikeModels</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Exact 8-Column Target Header Info Bar -->
+      <div class="px-4 py-2.5 bg-[#EFF6FF] border-b border-blue-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-800">
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class="font-extrabold text-[#0066FF]">Exact Output Columns:</span>
+          <code class="px-2 py-0.5 bg-white rounded-full border border-blue-200 font-mono font-semibold">SKU</code>
+          <code class="px-2 py-0.5 bg-white rounded-full border border-blue-200 font-mono font-semibold">ProductGroup</code>
+          <code class="px-2 py-0.5 bg-white rounded-full border border-blue-200 font-mono font-semibold">Name</code>
+          <code class="px-2 py-0.5 bg-white rounded-full border border-blue-200 font-mono font-semibold">Variant</code>
+          <code class="px-2 py-0.5 bg-white rounded-full border border-blue-200 font-mono font-semibold">BikeModel</code>
+          <code class="px-2 py-0.5 bg-white rounded-full border border-blue-200 font-mono font-semibold">Price</code>
+          <code class="px-2 py-0.5 bg-white rounded-full border border-blue-200 font-mono font-semibold">Stock</code>
+          <code class="px-2 py-0.5 bg-white rounded-full border border-blue-200 font-mono font-semibold">Image</code>
+        </div>
+        <span class="text-slate-600 font-medium">Click any cell below to edit inline • Blank Variants stay empty</span>
+      </div>
+
+      <!-- Responsive Scrollable Table -->
+      <div class="overflow-x-auto max-h-[560px]">
+        <table class="w-full text-left border-collapse">
+          <thead class="bg-slate-50 border-b border-slate-200 sticky top-0 z-10 text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+            <tr>
+              <th class="py-2.5 px-3 w-10 text-center">#</th>
+              <th class="py-2.5 px-3 min-w-[105px]">SKU</th>
+              <th class="py-2.5 px-3 min-w-[215px]">ProductGroup</th>
+              <th class="py-2.5 px-3 min-w-[235px]">Name</th>
+              <th class="py-2.5 px-3 min-w-[130px]">Variant</th>
+              <th class="py-2.5 px-3 min-w-[175px]">BikeModel</th>
+              <th class="py-2.5 px-3 min-w-[90px] text-right">Price</th>
+              <th class="py-2.5 px-3 min-w-[80px] text-right">Stock</th>
+              <th class="py-2.5 px-3 min-w-[120px]">Image</th>
+              <th class="py-2.5 px-3 w-12 text-center">Act</th>
+            </tr>
+          </thead>
+          <tbody id="previewTableBody" class="divide-y divide-slate-100 text-xs">
+            <!-- Populated dynamically -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Table Footer & Pagination -->
+      <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+        <span id="tableStatusText">Upload your POS export or click "Load Sample POS" to preview.</span>
+        <div class="flex items-center gap-2">
+          <button id="prevPageBtn" type="button" disabled class="px-3 py-1 rounded-full border border-slate-200 bg-white hover:bg-slate-50 font-semibold disabled:opacity-40">Prev</button>
+          <span id="pageIndicator" class="font-bold text-slate-700">Page 1 of 1</span>
+          <button id="nextPageBtn" type="button" disabled class="px-3 py-1 rounded-full border border-slate-200 bg-white hover:bg-slate-50 font-semibold disabled:opacity-40">Next</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+    <div class="bg-slate-900 text-white px-4 py-2.5 rounded-full shadow-xl flex items-center gap-2 text-xs font-bold">
+      <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+      <span id="toastMessage">Done</span>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * 1. APPLICATION STATE & DEFAULT DICTIONARIES
+     * =========================================================================
+     */
+    const TARGET_HEADERS = ['SKU', 'ProductGroup', 'Name', 'Variant', 'BikeModel', 'Price', 'Stock', 'Image'];
+
+    const DEFAULT_TYPO_RULES = [
+      { find: 'REA VIEW', replace: 'REAR VIEW' },
+      { find: 'BREAK FLUID', replace: 'BRAKE FLUID' },
+      { find: 'FULID', replace: 'FLUID' },
+      { find: 'MULTIPE COLOURS', replace: 'MULTIPLE COLOURS' },
+      { find: 'MUTIPLE COLORS', replace: 'MULTIPLE COLORS' },
+      { find: 'RACHING', replace: 'RACING' },
+      { find: 'YANAHA', replace: 'YAMAHA' },
+      { find: 'YAHAMA Y15ZE', replace: 'YAMAHA Y15ZR' },
+      { find: 'YAHAMA', replace: 'YAMAHA' },
+      { find: 'UNVERSAL', replace: 'UNIVERSAL' },
+      { find: 'ATTACHEABLE', replace: 'ATTACHABLE' },
+      { find: 'SPRAT', replace: 'SPRAY' },
+      { find: 'BRACKER', replace: 'BRACKET' }
+    ];
+
+    const DEFAULT_BIKE_RULES = [
+      { regex: /\bY15ZR\b.*\bV1\/V2\b|\bY15\b.*\bV1\/V2\b/i, label: 'YAMAHA Y15ZR (V1/V2)' },
+      { regex: /\bY15ZR\b|\bY15\b/i, label: 'YAMAHA Y15ZR' },
+      { regex: /\bY16ZR\b|\bY16\b/i, label: 'YAMAHA Y16ZR' },
+      { regex: /\bLC135\b|\b135LC\b/i, label: 'YAMAHA LC135' },
+      { regex: /\bNMAX\s*155\b|\bNMAX\b/i, label: 'YAMAHA NMAX 155' },
+      { regex: /\bAEROX\s*155\b|\bAEROX\b|\bNVX\b/i, label: 'YAMAHA AEROX' },
+      { regex: /\bRSX\s*150\b|\bRSX150\b|\bRS-X\b/i, label: 'HONDA RSX150' },
+      { regex: /\bRS\s*150\b|\bRS150R?\b/i, label: 'HONDA RS150' },
+      { regex: /\bWAVE\s*125\b|\bWAVE125\b/i, label: 'HONDA WAVE 125' },
+      { regex: /\bAIRBLADE\b|\bAIR\s*BLADE\b/i, label: 'HONDA AIRBLADE' },
+      { regex: /\bGN\s*125\b|\bGN125\b/i, label: 'SUZUKI GN125' },
+      { regex: /\bUNIVERSAL\b/i, label: 'UNIVERSAL' }
+    ];
+
+    // Trailing color/size/finish pattern after " - "
+    const VARIANT_TOKEN_REGEX = /^(?:(?:MATT|MATTE|GLOSS|GLOSSY|CARBON|CHROME|ANODIZED|TITANIUM|SMOKE|CLEAR|DARK|LIGHT|NEON|FLUORESCENT|METALLIC)\s+)?(?:BLACK|BLUE|GOLD|RED|SILVER|WHITE|GREEN|YELLOW|ORANGE|PURPLE|PINK|GREY|GRAY|BRONZE|BROWN|TITANIUM|CARBON|CARBON FIBER|CHROME|SMOKE|CLEAR|RAINBOW|MULTI|MULTIPLE COLOURS|MULTIPLE COLORS|SMALL|MEDIUM|LARGE|XL|XXL|XXXL|S|M|L|STD|V1|V2|V3)(?:\s*[+\/&]\s*(?:MATT\s+)?(?:BLACK|BLUE|GOLD|RED|SILVER|WHITE|GREEN|YELLOW|ORANGE|PURPLE|PINK|GREY|GRAY|TITANIUM|CARBON|CHROME|SMOKE|CLEAR))*$/i;
+
+    const state = {
+      workbook: null,
+      sheetNames: [],
+      activeSheet: '',
+      rawRows: [],
+      cleanRows: [],
+      removedRows: [],
+      activeTab: 'clean',     // 'clean' | 'review' | 'removed'
+      searchQuery: '',
+      modelFilter: 'ALL',
+      currentPage: 1,
+      pageSize: 50,
+      customRules: []         // { type: 'bikemodel'|'typo'|'variant', keyword, value }
+    };
+
+    /**
+     * =========================================================================
+     * 2. DOM REFERENCES & TOAST HELPER
+     * =========================================================================
+     */
+    const els = {
+      dropZone: document.getElementById('dropZone'),
+      fileInput: document.getElementById('fileInput'),
+      fileBadge: document.getElementById('fileBadge'),
+      sheetSelectorWrap: document.getElementById('sheetSelectorWrap'),
+      sheetSelect: document.getElementById('sheetSelect'),
+      loadSampleBtn: document.getElementById('loadSampleBtn'),
+      copyCsvBtn: document.getElementById('copyCsvBtn'),
+      downloadCsvBtn: document.getElementById('downloadCsvBtn'),
+      stockSourceSelect: document.getElementById('stockSourceSelect'),
+      unmatchedModelSelect: document.getElementById('unmatchedModelSelect'),
+      imagePatternInput: document.getElementById('imagePatternInput'),
+      removeZeroStockCheck: document.getElementById('removeZeroStockCheck'),
+      mergeDuplicatesCheck: document.getElementById('mergeDuplicatesCheck'),
+      stripVariantCheck: document.getElementById('stripVariantCheck'),
+      fixTyposCheck: document.getElementById('fixTyposCheck'),
+      toggleCustomRuleBtn: document.getElementById('toggleCustomRuleBtn'),
+      customRulePanel: document.getElementById('customRulePanel'),
+      customRuleType: document.getElementById('customRuleType'),
+      customKeywordInput: document.getElementById('customKeywordInput'),
+      customTargetValue: document.getElementById('customTargetValue'),
+      addCustomRuleBtn: document.getElementById('addCustomRuleBtn'),
+      activeCustomRulesList: document.getElementById('activeCustomRulesList'),
+      kpiTotalSource: document.getElementById('kpiTotalSource'),
+      kpiRemoved: document.getElementById('kpiRemoved'),
+      kpiFinalRows: document.getElementById('kpiFinalRows'),
+      kpiUniqueGroups: document.getElementById('kpiUniqueGroups'),
+      kpiTotalUnits: document.getElementById('kpiTotalUnits'),
+      kpiNeedsReview: document.getElementById('kpiNeedsReview'),
+      tabCleanCount: document.getElementById('tabCleanCount'),
+      tabReviewCount: document.getElementById('tabReviewCount'),
+      tabRemovedCount: document.getElementById('tabRemovedCount'),
+      searchInput: document.getElementById('searchInput'),
+      modelFilterSelect: document.getElementById('modelFilterSelect'),
+      previewTableBody: document.getElementById('previewTableBody'),
+      tableStatusText: document.getElementById('tableStatusText'),
+      prevPageBtn: document.getElementById('prevPageBtn'),
+      nextPageBtn: document.getElementById('nextPageBtn'),
+      pageIndicator: document.getElementById('pageIndicator'),
+      toast: document.getElementById('toast'),
+      toastMessage: document.getElementById('toastMessage')
+    };
+
+    let toastTimer = null;
+    function showToast(msg) {
+      els.toastMessage.textContent = msg;
+      els.toast.classList.remove('translate-y-20', 'opacity-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        els.toast.classList.add('translate-y-20', 'opacity-0');
+      }, 2600);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function escapeRegex(str) {
+      return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+
+    /**
+     * =========================================================================
+     * 3. SAMPLE DATASET (DEMONSTRATES TYPOS, VARIANTS, DUPLICATES & 0-STOCK)
+     * =========================================================================
+     */
+    const SAMPLE_DATA = [
+      { '#code': '10001', 'Barcode': '', 'Description': 'TRIANGLE MIRROR - BLACK', 'Unit': 'PAIR', 'Cost': 220, 'Selling Price': '600.00', 'Tax Rate': 0, 'Vendor': '', 'This Outlet Stock Balance': 5, 'MotorMania Stock Balance': 0 },
+      { '#code': '10001-DUP', 'Barcode': '', 'Description': 'TRIANGLE MIRROR - BLACK', 'Unit': 'PAIR', 'Cost': 220, 'Selling Price': '600.00', 'Tax Rate': 0, 'Vendor': '', 'This Outlet Stock Balance': 4, 'MotorMania Stock Balance': 0 },
+      { '#code': '10002', 'Barcode': '', 'Description': 'TRIANGLE MIRROR - BLUE', 'Unit': 'PAIR', 'Cost': 220, 'Selling Price': '600.00', 'Tax Rate': 0, 'Vendor': '', 'This Outlet Stock Balance': 4, 'MotorMania Stock Balance': 0 },
+      { '#code': '10003', 'Barcode': '', 'Description': 'TRIANGLE MIRROR - GOLD', 'Unit': 'PAIR', 'Cost': 220, 'Selling Price': '600.00', 'Tax Rate': 0, 'Vendor': '', 'This Outlet Stock Balance': 2, 'MotorMania Stock Balance': 0 },
+      { '#code': '10004', 'Barcode': '', 'Description': 'TRIANGLE MIRROR - RED', 'Unit': 'PAIR', 'Cost': 220, 'Selling Price': '600.00', 'Tax Rate': 0, 'Vendor': '', 'This Outlet Stock Balance': 0, 'MotorMania Stock Balance': 0 },
+      { '#code': 'ATSP118', 'Barcode': '', 'Description': 'RIZOMA REA VIEW MIRROR - MATT BLACK', 'Unit': 'PAIR', 'Cost': 450, 'Selling Price': '1,250.00', 'Tax Rate': 0, 'Vendor': '', 'This Outlet Stock Balance': 6, 'MotorMania Stock Balance': 0 },
+      { '#code': '10017', 'Barcode': '', 'Description': 'UNVERSAL MINI SIGNAL LIGHT - BLACK', 'Unit': 'PAIR', 'Cost': 95, 'Selling Price': '250.00', 'Tax Rate': 0, 'Vendor': '', 'This Outlet Stock Balance': 12, 'MotorMania Stock Balance': 0 },
+      { '#code': '10018', 'Barcode': '', 'Description': 'UNVERSAL MINI SIGNAL LIGHT - GOLD', 'Unit': 'PAIR', 'Cost': 95, 'Selling Price': '250.00', 'Tax Rate': 0, 'Vendor': '', 'This Outlet Stock Balance': 6, 'MotorMania Stock Balance': 0 },
+      { '#code': '10042', 'Barcode': '', 'Description': 'BREMBO DOT 4 BREAK FLUID 500ML', 'Unit': 'BTL', 'Cost': 110, 'Selling Price': '280.00', 'Tax Rate': 0, 'Vendor': '', 'This Outlet Stock Balance': 22, 'MotorMania Stock Balance': 0 },
+      { '#code': '10088', 'Barcode': '', 'Description': 'YAMAHA LC135 RACHING FOOTREST SET - SILVER', 'Unit': 'SET', 'Cost': 850, 'Selling Price': '1,850.00', 'Tax Rate': 0, 'Vendor': '', 'This Outlet Stock Balance': 4, 'MotorMania Stock Balance': 0 },
+      { '#code': '10100', 'Barcode': '', 'Description': 'HONDA RSX150 LED SIGNAL LIGHT - CLEAR', 'Unit': 'PAIR', 'Cost': 0, 'Selling Price': '0', 'Tax Rate': 0, 'Vendor': '', 'This Outlet Stock Balance': 5, 'MotorMania Stock Balance': 0 },
+      { '#code': '10115', 'Barcode': '', 'Description': 'KYT TT COURSE HELMET - YELLOW + BLACK + WHITE', 'Unit': 'PCS', 'Cost': 1800, 'Selling Price': '3,450.00', 'Tax Rate': 0, 'Vendor': '', 'This Outlet Stock Balance': 3, 'MotorMania Stock Balance': 0 },
+      { '#code': '10132', 'Barcode': '', 'Description': 'YANAHA NMAX 155 REAR ABSORBER - RED', 'Unit': 'PAIR', 'Cost': 1200, 'Selling Price': '2,600.00', 'Tax Rate': 0, 'Vendor': '', 'This Outlet Stock Balance': 2, 'MotorMania Stock Balance': 0 },
+      { '#code': '10199', 'Barcode': '', 'Description': 'HONDA WAVE 125 FRONT FENDER MUDGUARD - BLUE', 'Unit': 'PCS', 'Cost': 190, 'Selling Price': '420.00', 'Tax Rate': 0, 'Vendor': '', 'This Outlet Stock Balance': 0, 'MotorMania Stock Balance': 0 }
+    ];
+
+    /**
+     * =========================================================================
+     * 4. TRANSFORMATION & NORMALIZATION PIPELINE
+     * =========================================================================
+     */
+    function getColumnValue(row, candidates) {
+      const keys = Object.keys(row);
+      for (const candidate of candidates) {
+        const match = keys.find(k => k.trim().toLowerCase() === candidate.toLowerCase());
+        if (match !== undefined) return row[match];
+      }
+      return '';
+    }
+
+    function normalizeDescription(text) {
+      let cleaned = String(text || '').trim().replace(/\s+/g, ' ');
+      if (els.fixTyposCheck.checked) {
+        for (const rule of DEFAULT_TYPO_RULES) {
+          const rx = new RegExp(`\\b${escapeRegex(rule.find)}\\b`, 'gi');
+          cleaned = cleaned.replace(rx, rule.replace);
+        }
+        // Apply custom typo rules
+        for (const cr of state.customRules) {
+          if (cr.type === 'typo' && cr.keyword) {
+            const rx = new RegExp(escapeRegex(cr.keyword), 'gi');
+            cleaned = cleaned.replace(rx, cr.value);
+          }
+        }
+      }
+      return cleaned.replace(/\s+/g, ' ').trim();
+    }
+
+    function cleanPrice(rawPrice) {
+      if (rawPrice === null || rawPrice === undefined || rawPrice === '') return '0';
+      const numericStr = String(rawPrice).replace(/[^0-9.-]/g, '');
+      const num = parseFloat(numericStr);
+      if (isNaN(num)) return '0';
+      return Number.isInteger(num) ? String(num) : String(parseFloat(num.toFixed(2)));
+    }
+
+    function parseStock(val) {
+      if (val === null || val === undefined || val === '') return 0;
+      const num = parseFloat(String(val).replace(/[^0-9.-]/g, ''));
+      return isNaN(num) ? 0 : Math.round(num);
+    }
+
+    /**
+     * Extract trailing " - <VARIANT>" into uppercase Variant, never outputting "Standard".
+     */
+    function extractVariantAndName(desc) {
+      let name = desc;
+      let variant = '';
+
+      const dashIdx = desc.lastIndexOf(' - ');
+      if (dashIdx !== -1) {
+        const candidate = desc.slice(dashIdx + 3).trim();
+        if (
+          candidate &&
+          candidate.toLowerCase() !== 'standard' &&
+          (VARIANT_TOKEN_REGEX.test(candidate) || candidate.length <= 26)
+        ) {
+          variant = candidate.toUpperCase();
+          if (els.stripVariantCheck.checked) {
+            name = desc.slice(0, dashIdx).trim();
+          }
+        }
+      }
+
+      // Apply custom keyword -> Variant overrides
+      for (const cr of state.customRules) {
+        if (cr.type === 'variant' && cr.keyword && desc.toUpperCase().includes(cr.keyword.toUpperCase())) {
+          variant = cr.value.toUpperCase();
+        }
+      }
+
+      if (variant.toLowerCase() === 'standard') variant = '';
+      return { name, variant };
+    }
+
+    /**
+     * Extract normalized, deduplicated uppercase BikeModel tags joined by ' / '.
+     */
+    function extractBikeModel(desc) {
+      const matched = [];
+      const addUnique = (label) => {
+        const upper = String(label || '').replace(/\s+/g, ' ').trim().toUpperCase();
+        if (upper && !matched.includes(upper)) matched.push(upper);
+      };
+
+      // Check custom keyword -> BikeModel rules first
+      for (const cr of state.customRules) {
+        if (cr.type === 'bikemodel' && cr.keyword && desc.toUpperCase().includes(cr.keyword.toUpperCase())) {
+          addUnique(cr.value);
+        }
+      }
+
+      for (const rule of DEFAULT_BIKE_RULES) {
+        if (rule.regex.test(desc)) {
+          addUnique(rule.label);
+        }
+      }
+
+      // Deduplicate overlapping base + generation (e.g., drop generic YAMAHA Y15ZR if YAMAHA Y15ZR (V1/V2) is present)
+      let filtered = matched.filter(m => {
+        if (m === 'YAMAHA Y15ZR' && matched.includes('YAMAHA Y15ZR (V1/V2)')) return false;
+        return true;
+      });
+
+      // If specific bike models were matched alongside UNIVERSAL, keep the specific ones
+      const specific = filtered.filter(m => m !== 'UNIVERSAL');
+      if (specific.length > 0) {
+        return specific.join(' / ');
+      }
+      if (filtered.includes('UNIVERSAL')) {
+        return 'UNIVERSAL';
+      }
+
+      return els.unmatchedModelSelect.value === 'UNIVERSAL' ? 'UNIVERSAL' : '';
+    }
+
+    /**
+     * Generate product-level ProductGroup key from normalized Name + BikeModel
+     * (e.g., "GRP-TRIANGLE-MIRROR-UNIVERSAL") so variants of the exact same
+     * item group cleanly onto one storefront card without colliding with others.
+     */
+    function buildProductGroupKey(name, bikeModel) {
+      const slugify = (str) =>
+        String(str || '')
+          .toUpperCase()
+          .replace(/[^A-Z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '');
+
+      const nameSlug = slugify(name) || 'ITEM';
+      const modelSlug = slugify(bikeModel || 'UNIVERSAL') || 'UNIVERSAL';
+      return `GRP-${nameSlug}-${modelSlug}`.slice(0, 64);
+    }
+
+    /**
+     * Execute full transformation, 0-stock filtering, and duplicate variant merging
+     */
+    function processRows() {
+      const stockMode = els.stockSourceSelect.value;
+      const removeZero = els.removeZeroStockCheck.checked;
+      const mergeDuplicates = els.mergeDuplicatesCheck.checked;
+      const imagePattern = els.imagePatternInput.value.trim();
+
+      const candidates = [];
+      const nextRemoved = [];
+
+      state.rawRows.forEach((raw, idx) => {
+        const sku = String(getColumnValue(raw, ['#code', 'code', 'sku', 'item code']) || '').trim();
+        const rawDesc = String(getColumnValue(raw, ['Description', 'Name', 'Product Name', 'Item Name']) || '').trim();
+
+        if (!sku && !rawDesc) return;
+
+        const outletStock = parseStock(getColumnValue(raw, ['This Outlet Stock Balance', 'Stock', 'Qty', 'Quantity', 'Balance']));
+        const mmStock = parseStock(getColumnValue(raw, ['MotorMania Stock Balance']));
+        let stock = outletStock;
+        if (stockMode === 'motormania') stock = mmStock;
+        else if (stockMode === 'sum') stock = outletStock + mmStock;
+
+        const rawPrice = getColumnValue(raw, ['Selling Price', 'Price', 'Retail Price']);
+        const price = cleanPrice(rawPrice);
+
+        const normalizedDesc = normalizeDescription(rawDesc);
+        const { name, variant } = extractVariantAndName(normalizedDesc);
+        const bikeModel = extractBikeModel(normalizedDesc);
+        const productGroup = buildProductGroupKey(name, bikeModel);
+
+        const existingImage = String(getColumnValue(raw, ['Image', 'Image URL']) || '').trim();
+        let image = existingImage;
+        if (imagePattern && sku) {
+          image = imagePattern.replace(/\{SKU\}/gi, encodeURIComponent(sku));
+        }
+
+        const item = {
+          _id: idx,
+          SKU: sku,
+          ProductGroup: productGroup,
+          Name: name,
+          Variant: variant, // Blank '' if no variant
+          BikeModel: bikeModel,
+          Price: price,
+          Stock: stock,
+          Image: image,
+          _duplicateMerged: false,
+          _isDuplicateFlag: false
+        };
+
+        if (removeZero && stock <= 0) {
+          nextRemoved.push(item);
+        } else {
+          candidates.push(item);
+        }
+      });
+
+      // Deduplication check on (Name, BikeModel, Variant)
+      const nextClean = [];
+      const seenComboMap = new Map();
+
+      candidates.forEach(item => {
+        const comboKey = `${item.Name.toUpperCase()}||${item.BikeModel.toUpperCase()}||${item.Variant.toUpperCase()}`;
+        if (seenComboMap.has(comboKey)) {
+          const existing = seenComboMap.get(comboKey);
+          if (mergeDuplicates) {
+            existing.Stock += item.Stock;
+            existing._duplicateMerged = true;
+            if (Number(existing.Price) <= 0 && Number(item.Price) > 0) {
+              existing.Price = item.Price;
+            }
+          } else {
+            item._isDuplicateFlag = true;
+            existing._isDuplicateFlag = true;
+            nextClean.push(item);
+          }
+        } else {
+          seenComboMap.set(comboKey, item);
+          nextClean.push(item);
+        }
+      });
+
+      state.cleanRows = nextClean;
+      state.removedRows = nextRemoved;
+      state.currentPage = 1;
+
+      updateModelFilterOptions();
+      renderAll();
+    }
+
+    /**
+     * =========================================================================
+     * 5. VALIDATION, KPIs & TABLE RENDERING
+     * =========================================================================
+     */
+    function isRowNeedsReview(row) {
+      return (
+        Number(row.Price) <= 0 ||
+        !row.SKU ||
+        !row.Name ||
+        row._isDuplicateFlag
+      );
+    }
+
+    function updateModelFilterOptions() {
+      const currentVal = els.modelFilterSelect.value;
+      const models = new Set();
+      state.cleanRows.forEach(r => {
+        if (!r.BikeModel) return;
+        r.BikeModel.split(' / ').forEach(m => {
+          const clean = m.trim().toUpperCase();
+          if (clean) models.add(clean);
+        });
+      });
+
+      const sorted = Array.from(models).sort();
+      els.modelFilterSelect.innerHTML = `<option value="ALL">All BikeModels (${sorted.length})</option>`;
+      sorted.forEach(m => {
+        const opt = document.createElement('option');
+        opt.value = m;
+        opt.textContent = m;
+        els.modelFilterSelect.appendChild(opt);
+      });
+
+      if (sorted.includes(currentVal)) {
+        els.modelFilterSelect.value = currentVal;
+      } else {
+        state.modelFilter = 'ALL';
+      }
+    }
+
+    function updateKPIs() {
+      const totalSource = state.cleanRows.length + state.removedRows.length;
+      const removedCount = state.removedRows.length;
+      const finalCount = state.cleanRows.length;
+      const uniqueGroups = new Set(state.cleanRows.map(r => r.ProductGroup).filter(Boolean)).size;
+      const totalUnits = state.cleanRows.reduce((sum, r) => sum + (Number(r.Stock) || 0), 0);
+      const reviewCount = state.cleanRows.filter(isRowNeedsReview).length;
+
+      els.kpiTotalSource.textContent = totalSource.toLocaleString();
+      els.kpiRemoved.textContent = removedCount.toLocaleString();
+      els.kpiFinalRows.textContent = finalCount.toLocaleString();
+      els.kpiUniqueGroups.textContent = uniqueGroups.toLocaleString();
+      els.kpiTotalUnits.textContent = totalUnits.toLocaleString();
+      els.kpiNeedsReview.textContent = reviewCount.toLocaleString();
+
+      els.tabCleanCount.textContent = finalCount;
+      els.tabReviewCount.textContent = reviewCount;
+      els.tabRemovedCount.textContent = removedCount;
+
+      const hasExportable = finalCount > 0;
+      els.downloadCsvBtn.disabled = !hasExportable;
+      els.copyCsvBtn.disabled = !hasExportable;
+    }
+
+    function getFilteredRows() {
+      let sourceList = state.cleanRows;
+      if (state.activeTab === 'review') {
+        sourceList = state.cleanRows.filter(isRowNeedsReview);
+      } else if (state.activeTab === 'removed') {
+        sourceList = state.removedRows;
+      }
+
+      const q = state.searchQuery.trim().toLowerCase();
+      const modelFilter = state.modelFilter;
+
+      return sourceList.filter(row => {
+        if (modelFilter !== 'ALL' && state.activeTab !== 'removed') {
+          const rowModels = row.BikeModel.split(' / ').map(m => m.trim().toUpperCase());
+          if (!rowModels.includes(modelFilter)) return false;
+        }
+        if (!q) return true;
+        return (
+          row.SKU.toLowerCase().includes(q) ||
+          row.ProductGroup.toLowerCase().includes(q) ||
+          row.Name.toLowerCase().includes(q) ||
+          row.Variant.toLowerCase().includes(q) ||
+          row.BikeModel.toLowerCase().includes(q)
+        );
+      });
+    }
+
+    function renderTable() {
+      const filtered = getFilteredRows();
+      const totalItems = filtered.length;
+      const totalPages = Math.max(1, Math.ceil(totalItems / state.pageSize));
+      if (state.currentPage > totalPages) state.currentPage = totalPages;
+
+      const startIdx = (state.currentPage - 1) * state.pageSize;
+      const pageSlice = filtered.slice(startIdx, startIdx + state.pageSize);
+
+      els.pageIndicator.textContent = `Page ${state.currentPage} of ${totalPages}`;
+      els.prevPageBtn.disabled = state.currentPage <= 1;
+      els.nextPageBtn.disabled = state.currentPage >= totalPages;
+
+      if (state.rawRows.length === 0) {
+        els.tableStatusText.textContent = 'Upload your POS export (.csv / .xls / .xlsx) or click "Load Sample POS" to begin.';
+        els.previewTableBody.innerHTML = `
+          <tr>
+            <td colspan="10" class="py-16 text-center text-slate-400">
+              <div class="max-w-md mx-auto space-y-2">
+                <p class="text-sm font-extrabold text-slate-700">No inventory sheet loaded yet</p>
+                <p class="text-xs text-slate-500">
+                  Drop your POS export above or click <strong class="text-[#0066FF]">Load Sample POS</strong> in the top bar to see how product groups, variants, and bike models get normalized for MotorMania.
+                </p>
+              </div>
+            </td>
+          </tr>`;
+        return;
+      }
+
+      els.tableStatusText.textContent = `Showing ${pageSlice.length} of ${totalItems} rows (${state.activeTab === 'removed' ? 'excluded 0-stock items' : 'formatted for motormania.mv'})`;
+
+      if (pageSlice.length === 0) {
+        els.previewTableBody.innerHTML = `
+          <tr>
+            <td colspan="10" class="py-12 text-center text-slate-500 text-xs font-medium">
+              No matching rows found for the current tab or search filter.
+            </td>
+          </tr>`;
+        return;
+      }
+
+      const fragment = document.createDocumentFragment();
+      const isRemovedTab = state.activeTab === 'removed';
+
+      pageSlice.forEach((row, i) => {
+        const tr = document.createElement('tr');
+        const zeroPrice = Number(row.Price) <= 0;
+        const dupFlag = row._isDuplicateFlag;
+
+        tr.className = isRemovedTab
+          ? 'bg-rose-50/30 hover:bg-rose-50/60 transition'
+          : zeroPrice || dupFlag
+            ? 'bg-amber-50/60 hover:bg-amber-50/90 transition'
+            : 'hover:bg-slate-50 transition';
+
+        tr.innerHTML = `
+          <td class="py-1.5 px-3 text-center font-mono text-[11px] text-slate-400">
+            ${startIdx + i + 1}
+            ${row._duplicateMerged ? '<span title="Merged duplicate variant stock" class="block text-[9px] font-bold text-[#0066FF]">MERGED</span>' : ''}
+            ${dupFlag ? '<span title="Duplicate variant detected" class="block text-[9px] font-bold text-amber-600">DUP</span>' : ''}
+          </td>
+          <td class="py-1.5 px-2">
+            <input data-id="${row._id}" data-field="SKU" value="${escapeHtml(row.SKU)}" class="cell-input w-full px-2 py-1 rounded-lg font-mono text-xs font-semibold text-slate-800" />
+          </td>
+          <td class="py-1.5 px-2">
+            <input data-id="${row._id}" data-field="ProductGroup" value="${escapeHtml(row.ProductGroup)}" class="cell-input w-full px-2 py-1 rounded-lg font-mono text-[11px] font-semibold text-[#0066FF]" />
+          </td>
+          <td class="py-1.5 px-2">
+            <input data-id="${row._id}" data-field="Name" value="${escapeHtml(row.Name)}" class="cell-input w-full px-2 py-1 rounded-lg text-xs font-bold text-slate-900" />
+          </td>
+          <td class="py-1.5 px-2">
+            <input data-id="${row._id}" data-field="Variant" value="${escapeHtml(row.Variant)}" placeholder="(blank)" class="cell-input w-full px-2 py-1 rounded-lg text-xs font-semibold text-slate-700 placeholder:text-slate-300" />
+          </td>
+          <td class="py-1.5 px-2">
+            <input data-id="${row._id}" data-field="BikeModel" value="${escapeHtml(row.BikeModel)}" placeholder="(blank)" class="cell-input w-full px-2 py-1 rounded-lg text-xs font-semibold text-slate-700 placeholder:text-slate-300" />
+          </td>
+          <td class="py-1.5 px-2">
+            <input data-id="${row._id}" data-field="Price" value="${escapeHtml(row.Price)}" class="cell-input w-full px-2 py-1 rounded-lg font-mono text-xs text-right ${zeroPrice ? 'text-amber-800 font-extrabold bg-amber-100/80' : 'text-slate-800 font-semibold'}" />
+          </td>
+          <td class="py-1.5 px-2">
+            <input data-id="${row._id}" data-field="Stock" value="${escapeHtml(String(row.Stock))}" class="cell-input w-full px-2 py-1 rounded-lg font-mono text-xs text-right font-extrabold ${row.Stock <= 0 ? 'text-rose-600' : 'text-emerald-700'}" />
+          </td>
+          <td class="py-1.5 px-2">
+            <input data-id="${row._id}" data-field="Image" value="${escapeHtml(row.Image)}" placeholder="(blank)" class="cell-input w-full px-2 py-1 rounded-lg text-xs text-slate-500 placeholder:text-slate-300" />
+          </td>
+          <td class="py-1.5 px-2 text-center">
+            ${isRemovedTab
+              ? `<button type="button" data-action="restore" data-id="${row._id}" title="Restore row to clean export" class="p-1 text-emerald-600 hover:bg-emerald-100 rounded-lg transition">
+                   <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
+                 </button>`
+              : `<button type="button" data-action="delete" data-id="${row._id}" title="Remove row from export" class="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition">
+                   <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                 </button>`
+            }
+          </td>
+        `;
+        fragment.appendChild(tr);
+      });
+
+      els.previewTableBody.innerHTML = '';
+      els.previewTableBody.appendChild(fragment);
+    }
+
+    function renderAll() {
+      updateKPIs();
+      renderTable();
+    }
+
+    /**
+     * =========================================================================
+     * 6. SHEETJS FILE PARSING (.CSV, .XLS, .XLSX) & CSV EXPORT
+     * =========================================================================
+     */
+    function handleFileUpload(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+          state.workbook = workbook;
+          state.sheetNames = workbook.SheetNames;
+
+          const preferred =
+            workbook.SheetNames.find(s => s.trim().toLowerCase() === 'inventory export') ||
+            workbook.SheetNames[0];
+          state.activeSheet = preferred;
+
+          els.fileBadge.textContent = `${file.name} (${workbook.SheetNames.length} tab${workbook.SheetNames.length > 1 ? 's' : ''})`;
+          els.fileBadge.className = 'text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 truncate max-w-[230px]';
+
+          if (workbook.SheetNames.length > 1) {
+            els.sheetSelectorWrap.classList.remove('hidden');
+            els.sheetSelect.innerHTML = '';
+            workbook.SheetNames.forEach(name => {
+              const opt = document.createElement('option');
+              opt.value = name;
+              opt.textContent = name;
+              if (name === preferred) opt.selected = true;
+              els.sheetSelect.appendChild(opt);
+            });
+          } else {
+            els.sheetSelectorWrap.classList.add('hidden');
+          }
+
+          loadSheetData(preferred);
+          showToast(`Imported "${file.name}"`);
+        } catch (err) {
+          console.error(err);
+          showToast('Error reading file. Verify it is a valid CSV, XLS, or XLSX.');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function loadSheetData(sheetName) {
+      if (!state.workbook) return;
+      const sheet = state.workbook.Sheets[sheetName];
+      const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+      state.rawRows = rows;
+      processRows();
+    }
+
+    function generateCleanCSV() {
+      const escapeCell = (val) => {
+        const str = String(val ?? '');
+        if (/[",\r\n]/.test(str)) {
+          return `"${str.replace(/"/g, '""')}"`;
+        }
+        return str;
+      };
+
+      const lines = [TARGET_HEADERS.join(',')];
+      for (const row of state.cleanRows) {
+        const line = TARGET_HEADERS.map(col => escapeCell(row[col])).join(',');
+        lines.push(line);
+      }
+      return lines.join('\r\n');
+    }
+
+    function downloadCSV() {
+      if (state.cleanRows.length === 0) return;
+      const csvContent = '\uFEFF' + generateCleanCSV();
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', 'clean_inventory.csv');
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showToast(`Downloaded clean_inventory.csv (${state.cleanRows.length} rows)`);
+    }
+
+    function copyCSVToClipboard() {
+      if (state.cleanRows.length === 0) return;
+      const csvText = generateCleanCSV();
+      const textarea = document.createElement('textarea');
+      textarea.value = csvText;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast(`Copied ${state.cleanRows.length} CSV rows to clipboard`);
+      } catch (e) {
+        showToast('Clipboard copy failed');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    function renderCustomRules() {
+      els.activeCustomRulesList.innerHTML = '';
+      state.customRules.forEach((rule, idx) => {
+        const labelMap = {
+          bikemodel: 'BikeModel',
+          typo: 'Typo Fix',
+          variant: 'Variant'
+        };
+        const chip = document.createElement('span');
+        chip.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-blue-200 text-[11px] font-bold text-slate-800 shadow-2xs';
+        chip.innerHTML = `
+          <span class="text-[#0066FF]">[${labelMap[rule.type]}]</span>
+          <span>"${escapeHtml(rule.keyword)}" → ${escapeHtml(rule.value)}</span>
+          <button type="button" data-rule-idx="${idx}" class="text-slate-400 hover:text-rose-600 font-extrabold ml-0.5">&times;</button>
+        `;
+        els.activeCustomRulesList.appendChild(chip);
+      });
+    }
+
+    /**
+     * =========================================================================
+     * 7. EVENT WIRING
+     * =========================================================================
+     */
+    els.fileInput.addEventListener('change', (e) => handleFileUpload(e.target.files[0]));
+
+    els.dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      els.dropZone.classList.add('border-[#0066FF]', 'bg-[#EFF6FF]/60');
+    });
+    els.dropZone.addEventListener('dragleave', () => {
+      els.dropZone.classList.remove('border-[#0066FF]', 'bg-[#EFF6FF]/60');
+    });
+    els.dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      els.dropZone.classList.remove('border-[#0066FF]', 'bg-[#EFF6FF]/60');
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+        handleFileUpload(e.dataTransfer.files[0]);
+      }
+    });
+
+    els.sheetSelect.addEventListener('change', (e) => {
+      state.activeSheet = e.target.value;
+      loadSheetData(state.activeSheet);
+    });
+
+    els.loadSampleBtn.addEventListener('click', () => {
+      state.workbook = null;
+      state.rawRows = SAMPLE_DATA;
+      els.sheetSelectorWrap.classList.add('hidden');
+      els.fileBadge.textContent = 'Sample POS Export (14 rows)';
+      els.fileBadge.className = 'text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-[#EFF6FF] text-[#0066FF] border border-blue-200';
+      processRows();
+      showToast('Loaded sample POS export');
+    });
+
+    [
+      els.stockSourceSelect,
+      els.unmatchedModelSelect,
+      els.removeZeroStockCheck,
+      els.mergeDuplicatesCheck,
+      els.stripVariantCheck,
+      els.fixTyposCheck
+    ].forEach(ctrl => {
+      ctrl.addEventListener('change', () => {
+        if (state.rawRows.length > 0) processRows();
+      });
+    });
+
+    els.imagePatternInput.addEventListener('input', () => {
+      if (state.rawRows.length > 0) processRows();
+    });
+
+    els.toggleCustomRuleBtn.addEventListener('click', () => {
+      els.customRulePanel.classList.toggle('hidden');
+    });
+
+    els.addCustomRuleBtn.addEventListener('click', () => {
+      const type = els.customRuleType.value;
+      const keyword = els.customKeywordInput.value.trim();
+      const value = els.customTargetValue.value.trim();
+      if (!keyword || !value) {
+        showToast('Enter both a match keyword and normalized value');
+        return;
+      }
+      state.customRules.push({ type, keyword, value });
+      els.customKeywordInput.value = '';
+      els.customTargetValue.value = '';
+      renderCustomRules();
+      if (state.rawRows.length > 0) processRows();
+      showToast('Custom rule added');
+    });
+
+    els.activeCustomRulesList.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-rule-idx]');
+      if (!btn) return;
+      state.customRules.splice(Number(btn.dataset.ruleIdx), 1);
+      renderCustomRules();
+      if (state.rawRows.length > 0) processRows();
+    });
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => {
+          b.className = 'tab-btn px-3.5 py-1.5 text-xs font-bold rounded-full text-slate-600 hover:text-slate-900 transition';
+        });
+        btn.className = 'tab-btn px-3.5 py-1.5 text-xs font-extrabold rounded-full bg-white text-slate-900 shadow-2xs transition';
+        state.activeTab = btn.dataset.tab;
+        state.currentPage = 1;
+        renderTable();
+      });
+    });
+
+    els.searchInput.addEventListener('input', (e) => {
+      state.searchQuery = e.target.value;
+      state.currentPage = 1;
+      renderTable();
+    });
+
+    els.modelFilterSelect.addEventListener('change', (e) => {
+      state.modelFilter = e.target.value;
+      state.currentPage = 1;
+      renderTable();
+    });
+
+    els.prevPageBtn.addEventListener('click', () => {
+      if (state.currentPage > 1) {
+        state.currentPage--;
+        renderTable();
+      }
+    });
+    els.nextPageBtn.addEventListener('click', () => {
+      state.currentPage++;
+      renderTable();
+    });
+
+    els.previewTableBody.addEventListener('change', (e) => {
+      const input = e.target.closest('.cell-input');
+      if (!input) return;
+      const id = Number(input.dataset.id);
+      const field = input.dataset.field;
+      let val = input.value;
+
+      if (field === 'Price') val = cleanPrice(val);
+      if (field === 'Stock') val = parseStock(val);
+      if (field === 'Variant' && val.trim().toLowerCase() === 'standard') val = '';
+      if (field === 'BikeModel') val = val.trim().toUpperCase();
+
+      const targetList = state.activeTab === 'removed' ? state.removedRows : state.cleanRows;
+      const row = targetList.find(r => r._id === id);
+      if (row) {
+        row[field] = val;
+        if (field === 'Name' || field === 'BikeModel') {
+          row.ProductGroup = buildProductGroupKey(row.Name, row.BikeModel);
+          updateModelFilterOptions();
+        }
+        renderAll();
+      }
+    });
+
+    els.previewTableBody.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn) return;
+      const id = Number(btn.dataset.id);
+      const action = btn.dataset.action;
+
+      if (action === 'delete') {
+        const idx = state.cleanRows.findIndex(r => r._id === id);
+        if (idx !== -1) {
+          const [removed] = state.cleanRows.splice(idx, 1);
+          state.removedRows.unshift(removed);
+          updateModelFilterOptions();
+          renderAll();
+          showToast(`Removed SKU ${removed.SKU || '(blank)'}`);
+        }
+      } else if (action === 'restore') {
+        const idx = state.removedRows.findIndex(r => r._id === id);
+        if (idx !== -1) {
+          const [restored] = state.removedRows.splice(idx, 1);
+          state.cleanRows.unshift(restored);
+          updateModelFilterOptions();
+          renderAll();
+          showToast(`Restored SKU ${restored.SKU || '(blank)'}`);
+        }
+      }
+    });
+
+    els.downloadCsvBtn.addEventListener('click', downloadCSV);
+    els.copyCsvBtn.addEventListener('click', copyCSVToClipboard);
+
+    renderAll();
+  </script>
+</body>
+</html>

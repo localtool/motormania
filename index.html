@@ -1,0 +1,3287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#F4F6F9" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="MotorMania" />
+  <title>MotorMania — Mobile Parts Store</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- SheetJS for CSV, XLS, and XLSX Shipment Merge Support -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            seyls: {
+              canvas: '#F4F6F9',
+              card: '#FFFFFF',
+              border: '#E2E8F0',
+              blue: '#0066FF',
+              blueHover: '#0052CC',
+              blueSoft: '#EFF6FF',
+              ink: '#0F172A',
+              muted: '#64748B',
+              emerald: '#10B981',
+              amber: '#F59E0B',
+              coral: '#F43F5E',
+              viber: '#7360F2',
+              whatsapp: '#16A34A',
+            }
+          },
+          boxShadow: {
+            'seyls-card': '0 2px 10px -2px rgba(15, 23, 42, 0.04), 0 1px 3px -1px rgba(15, 23, 42, 0.03)',
+            'seyls-float': '0 12px 32px -4px rgba(0, 102, 255, 0.28), 0 4px 12px -2px rgba(15, 23, 42, 0.08)',
+            'seyls-shell': '0 25px 70px -15px rgba(15, 23, 42, 0.16), 0 0 0 1px #E2E8F0',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Seyls Light Mobile-Only App Shell */
+    :root {
+      --sat: env(safe-area-inset-top, 0px);
+      --sab: env(safe-area-inset-bottom, 0px);
+      --spring: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    html, body {
+      background-color: #E8EDF4;
+      color: #0F172A;
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+
+    .app-shell {
+      min-height: 100dvh;
+      max-width: 430px;
+      margin: 0 auto;
+      background-color: #F4F6F9;
+      position: relative;
+      padding-bottom: calc(96px + var(--sab));
+    }
+
+    @media (min-width: 460px) {
+      body {
+        padding: 16px 0;
+      }
+      .app-shell {
+        min-height: calc(100dvh - 32px);
+        border-radius: 32px;
+        box-shadow: 0 25px 70px -15px rgba(15, 23, 42, 0.16), 0 0 0 1px #CBD5E1;
+        overflow-x: clip;
+      }
+    }
+
+    .scroll-momentum {
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    .tactile {
+      transition: transform 0.16s var(--spring), background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .tactile:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    /* Spring Bottom Sheets */
+    .sheet-backdrop {
+      transition: opacity 0.26s ease;
+    }
+    .sheet-panel {
+      transition: transform 0.4s var(--spring);
+      padding-bottom: calc(18px + var(--sab));
+    }
+    .sheet-hidden {
+      pointer-events: none;
+    }
+    .sheet-hidden .sheet-backdrop {
+      opacity: 0;
+    }
+    .sheet-hidden .sheet-panel {
+      transform: translateY(100%);
+    }
+
+    @keyframes statusPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+    .live-pulse {
+      animation: statusPulse 2.2s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-[#0066FF] selection:text-white">
+  <div id="appShell" class="app-shell flex flex-col">
+
+    <!-- =====================================================================
+         STICKY TOP BAR (SEYL-INSPIRED CRISP HEADER + SEARCH + MODEL CHIPS)
+         ===================================================================== -->
+    <header class="sticky top-0 z-30 bg-[#F4F6F9]/90 backdrop-blur-xl border-b border-[#E2E8F0]" style="padding-top: var(--sat);">
+      <div class="px-4 pt-3.5 pb-3">
+        <!-- Brand Row + Admin Lock + Install + Cart -->
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-10 h-10 rounded-2xl bg-[#0066FF] text-white flex items-center justify-center font-extrabold text-sm tracking-tight shadow-sm shadow-blue-600/25 shrink-0">
+              MM
+            </div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <h1 id="brandTitle" class="text-[16px] font-extrabold tracking-tight text-slate-900 leading-none truncate">MotorMania</h1>
+                <span id="dataSourceBadge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80 shrink-0">
+                  <span class="w-1.5 h-1.5 rounded-full bg-[#10B981] live-pulse"></span>
+                  <span id="dataSourceLabel">Live Catalog</span>
+                </span>
+              </div>
+              <p class="text-[11px] font-medium text-slate-500 mt-1 truncate">motormania.mv • Malé Parts POS</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5 shrink-0">
+            <!-- Admin Portal Lock/Unlock Trigger -->
+            <button
+              id="adminHeaderBtn"
+              type="button"
+              aria-label="Admin Portal"
+              title="Admin Edit Mode"
+              class="tactile w-9 h-9 rounded-full bg-white hover:bg-slate-50 border border-[#E2E8F0] text-slate-700 flex items-center justify-center shadow-2xs"
+            >
+              <svg id="adminLockIconClosed" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+              </svg>
+              <svg id="adminLockIconOpen" class="hidden w-4 h-4 text-amber-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 11V7a4 4 0 118 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z" />
+              </svg>
+            </button>
+
+            <!-- Add to Home Screen Trigger -->
+            <button
+              id="openInstallGuideBtn"
+              type="button"
+              aria-label="Add to Home Screen"
+              title="Install App"
+              class="tactile w-9 h-9 rounded-full bg-white hover:bg-slate-50 border border-[#E2E8F0] text-slate-700 flex items-center justify-center shadow-2xs"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0l-4 4m4-4l4 4M5 20h14" />
+              </svg>
+            </button>
+
+            <!-- Cart Pill -->
+            <button
+              id="openCartBtn"
+              type="button"
+              aria-label="Open Cart"
+              class="tactile inline-flex items-center gap-1.5 pl-3 pr-2.5 py-2 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs"
+            >
+              <svg class="w-3.5 h-3.5 text-blue-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
+              </svg>
+              <span>Cart</span>
+              <span id="headerCartCount" class="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-[#0066FF] text-white text-[10px] font-extrabold font-mono">
+                0
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <!-- =================================================================
+             UNLOCKED ADMIN PORTAL TOOLBAR BANNER
+             ================================================================= -->
+        <div id="adminToolbar" class="hidden mb-2.5 p-3 rounded-2xl bg-slate-900 text-white shadow-lg border border-slate-800 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2 h-2 rounded-full bg-amber-400 live-pulse shrink-0"></span>
+              <div class="min-w-0">
+                <p class="text-xs font-extrabold tracking-tight text-white truncate">Admin Edit Mode Active</p>
+                <p id="adminDraftStatus" class="text-[10px] text-slate-400 truncate">Local browser edits saved automatically</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button
+                id="undoMergeBannerBtn"
+                type="button"
+                class="hidden tactile px-2.5 py-1 rounded-full bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-300 text-[10px] font-extrabold"
+              >
+                Undo Merge
+              </button>
+              <button
+                id="lockAdminBtn"
+                type="button"
+                class="tactile px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] font-bold border border-slate-700"
+              >
+                Lock
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-1.5">
+            <button
+              id="adminAddItemBtn"
+              type="button"
+              class="tactile py-2 px-2 rounded-xl bg-[#0066FF] hover:bg-[#0052CC] text-white text-[11px] font-extrabold flex items-center justify-center gap-1 shadow-xs"
+            >
+              <span>+ Add Item</span>
+            </button>
+            <button
+              id="adminShipmentBtn"
+              type="button"
+              class="tactile py-2 px-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-extrabold flex items-center justify-center gap-1 shadow-xs"
+            >
+              <span>+ Shipment</span>
+            </button>
+            <button
+              id="adminExportCsvBtn"
+              type="button"
+              class="tactile py-2 px-2 rounded-xl bg-white hover:bg-slate-100 text-slate-900 text-[11px] font-extrabold flex items-center justify-center gap-1 shadow-xs"
+            >
+              <span>Export CSV</span>
+            </button>
+          </div>
+
+          <div class="flex items-center justify-between pt-1 border-t border-slate-800 text-[10px] text-slate-400">
+            <span>Tap ✎ Edit on any card to update stock, price, variants &amp; photos</span>
+            <button id="resetLocalDraftBtn" type="button" class="tactile font-bold text-rose-400 hover:text-rose-300 underline">
+              Reset Local Draft
+            </button>
+          </div>
+        </div>
+
+        <!-- ADD TO HOME SCREEN (A2HS) SMART BANNER -->
+        <div id="a2hsBanner" class="hidden mb-2.5 p-2.5 rounded-2xl bg-white border border-blue-200/90 shadow-seyls-card flex items-center justify-between gap-2.5">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 text-[#0066FF] flex items-center justify-center shrink-0">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v12m0 0l-4-4m4 4l4-4M4 20h16" />
+              </svg>
+            </div>
+            <div class="min-w-0">
+              <p id="a2hsBannerTitle" class="text-xs font-bold text-slate-900 truncate">Install MotorMania App</p>
+              <p id="a2hsBannerSub" class="text-[11px] text-slate-500 truncate">Add to your home screen for instant access</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button
+              id="a2hsActionBtn"
+              type="button"
+              class="tactile px-3 py-1.5 rounded-full bg-[#0066FF] hover:bg-[#0052CC] text-white text-[11px] font-bold shadow-2xs"
+            >
+              Add
+            </button>
+            <button
+              id="a2hsDismissBtn"
+              type="button"
+              aria-label="Dismiss install prompt"
+              class="tactile w-7 h-7 rounded-full bg-slate-100 text-slate-500 hover:text-slate-800 text-xs font-bold flex items-center justify-center"
+            >
+              ×
+            </button>
+          </div>
+        </div>
+
+        <!-- Search Input + In-Stock Toggle Pill -->
+        <div class="flex items-center gap-2">
+          <div class="relative flex-1">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z" />
+            </svg>
+            <input
+              id="searchInput"
+              type="search"
+              autocomplete="off"
+              placeholder="Search part, SKU, Wave 125, PCX..."
+              class="w-full pl-9 pr-8 py-2.5 rounded-full bg-white border border-[#E2E8F0] focus:border-[#0066FF] focus:ring-2 focus:ring-[#0066FF]/15 focus:outline-none text-xs font-medium text-slate-900 placeholder-slate-400 shadow-2xs transition-all"
+            />
+            <button
+              id="clearSearchBtn"
+              type="button"
+              class="hidden tactile absolute right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center text-xs font-bold"
+              aria-label="Clear search"
+            >
+              ×
+            </button>
+          </div>
+
+          <button
+            id="inStockToggle"
+            type="button"
+            aria-pressed="false"
+            class="tactile shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-full border border-[#E2E8F0] bg-white text-slate-700 text-xs font-bold shadow-2xs"
+          >
+            <span id="inStockDot" class="w-2 h-2 rounded-full bg-slate-300 transition-colors"></span>
+            <span>In Stock</span>
+          </button>
+        </div>
+
+        <!-- Smooth Horizontal Bike-Model Category Chips -->
+        <div id="bikeFilterContainer" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar scroll-momentum pt-2.5 pb-0.5">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </header>
+
+    <!-- =====================================================================
+         MAIN 2-COLUMN PRODUCT GRID
+         ===================================================================== -->
+    <main class="flex-1 px-4 pt-3.5">
+      <div class="flex items-center justify-between mb-2.5 px-0.5">
+        <p id="resultsCounter" class="text-[11px] font-semibold text-slate-500">Loading catalog...</p>
+        <button id="resetFiltersBtn" type="button" class="hidden tactile text-[11px] font-bold text-[#0066FF]">
+          Reset filters
+        </button>
+      </div>
+
+      <div id="productGrid" class="grid grid-cols-2 gap-3">
+        <!-- Product cards injected here -->
+      </div>
+
+      <!-- Empty State -->
+      <div id="emptyState" class="hidden py-16 px-5 text-center bg-white rounded-3xl border border-[#E2E8F0] shadow-seyls-card mt-2">
+        <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z" />
+          </svg>
+        </div>
+        <h3 class="text-sm font-extrabold text-slate-900">No matching parts</h3>
+        <p class="text-xs text-slate-500 mt-1">Try another bike model or clear your active search.</p>
+        <button id="emptyResetBtn" type="button" class="tactile mt-4 px-4 py-2 rounded-full bg-[#0066FF] text-white text-xs font-bold shadow-xs">
+          Show All Parts
+        </button>
+      </div>
+    </main>
+
+    <!-- =====================================================================
+         CLEAN FOOTER WITH ADMIN PORTAL & CSV SYNC TRIGGERS
+         ===================================================================== -->
+    <footer class="px-4 mt-10 pt-5 border-t border-[#E2E8F0] text-center">
+      <p class="text-xs font-extrabold text-slate-800">MotorMania • motormania.mv</p>
+      <p class="text-[11px] text-slate-500 mt-0.5">Daily stock sync • Direct BML/MIB transfer &amp; Viber/WhatsApp</p>
+      <div class="mt-3.5 flex flex-wrap items-center justify-center gap-2">
+        <button
+          id="footerAdminBtn"
+          type="button"
+          class="tactile inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold shadow-2xs"
+        >
+          <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+          </svg>
+          <span id="footerAdminLabel">Admin Portal</span>
+        </button>
+
+        <button
+          id="openCsvToolBtn"
+          type="button"
+          class="tactile inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white hover:bg-slate-50 border border-[#E2E8F0] text-slate-700 text-[11px] font-bold shadow-2xs"
+        >
+          <svg class="w-3.5 h-3.5 text-[#0066FF]" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+          </svg>
+          <span>CSV Sync &amp; Template</span>
+        </button>
+      </div>
+    </footer>
+
+    <!-- =====================================================================
+         FLOATING COBALT BOTTOM CART PILL BAR
+         ===================================================================== -->
+    <div id="floatingCartBar" class="fixed bottom-0 left-0 right-0 z-20 px-4 pointer-events-none transition-all duration-300 translate-y-24 opacity-0" style="padding-bottom: calc(14px + var(--sab));">
+      <div class="max-w-[398px] mx-auto pointer-events-auto">
+        <button
+          id="floatingCartBtn"
+          type="button"
+          class="tactile w-full flex items-center justify-between px-4 py-3.5 rounded-full bg-[#0066FF] hover:bg-[#0052CC] text-white shadow-seyls-float"
+        >
+          <div class="flex items-center gap-2.5">
+            <span id="floatingCartCount" class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-white text-[#0066FF] text-xs font-extrabold font-mono">
+              0
+            </span>
+            <span class="text-xs font-extrabold tracking-tight">View Order Cart</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span id="floatingCartTotal" class="text-sm font-extrabold font-mono">MVR 0</span>
+            <svg class="w-4 h-4 text-blue-200" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+            </svg>
+          </div>
+        </button>
+      </div>
+    </div>
+
+    <!-- =====================================================================
+         PRODUCT QUICK-DETAIL BOTTOM SHEET (TAP CARD TO INSPECT)
+         ===================================================================== -->
+    <div id="detailSheet" class="fixed inset-0 z-40 sheet-hidden" aria-hidden="true">
+      <div id="detailBackdrop" class="sheet-backdrop fixed inset-0 bg-slate-900/45 backdrop-blur-xs"></div>
+
+      <div class="sheet-panel fixed bottom-0 left-0 right-0 max-w-[430px] mx-auto bg-white rounded-t-3xl border-t border-[#E2E8F0] shadow-2xl max-h-[88dvh] flex flex-col">
+        <div class="pt-2.5 pb-1 flex justify-center shrink-0">
+          <div class="w-10 h-1 rounded-full bg-slate-300"></div>
+        </div>
+
+        <div class="px-4 py-2.5 border-b border-[#E2E8F0] flex items-center justify-between shrink-0">
+          <span id="detailBikeBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-[#0066FF] border border-blue-100">
+            Model
+          </span>
+          <button id="closeDetailBtn" type="button" class="tactile w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center font-bold text-sm">
+            ×
+          </button>
+        </div>
+
+        <div id="detailBody" class="flex-1 overflow-y-auto scroll-momentum p-4 space-y-4">
+          <!-- Populated dynamically -->
+        </div>
+
+        <div id="detailFooter" class="p-4 border-t border-[#E2E8F0] bg-[#F8FAFC] shrink-0">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </div>
+
+    <!-- =====================================================================
+         SLIDE-UP CART DRAWER (BOTTOM SHEET)
+         ===================================================================== -->
+    <div id="cartSheet" class="fixed inset-0 z-40 sheet-hidden" aria-hidden="true">
+      <div id="cartBackdrop" class="sheet-backdrop fixed inset-0 bg-slate-900/45 backdrop-blur-xs"></div>
+
+      <div class="sheet-panel fixed bottom-0 left-0 right-0 max-w-[430px] mx-auto bg-white rounded-t-3xl border-t border-[#E2E8F0] shadow-2xl max-h-[86dvh] flex flex-col">
+        <div class="pt-2.5 pb-1 flex justify-center shrink-0">
+          <div class="w-10 h-1 rounded-full bg-slate-300"></div>
+        </div>
+
+        <div class="px-4 py-3 border-b border-[#E2E8F0] flex items-center justify-between shrink-0">
+          <div>
+            <h2 class="text-base font-extrabold text-slate-900">Order Cart</h2>
+            <p id="cartItemSummary" class="text-[11px] font-medium text-slate-500">0 items</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="clearCartBtn" type="button" class="tactile text-xs font-bold text-slate-400 hover:text-rose-600 px-2.5 py-1 rounded-full">
+              Clear
+            </button>
+            <button id="closeCartBtn" type="button" class="tactile w-8 h-8 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center font-bold text-sm">
+              ×
+            </button>
+          </div>
+        </div>
+
+        <div id="cartItemsContainer" class="flex-1 overflow-y-auto scroll-momentum px-4 py-2 divide-y divide-slate-100">
+          <!-- Rendered dynamically -->
+        </div>
+
+        <div id="cartFooter" class="p-4 border-t border-[#E2E8F0] bg-[#F8FAFC] shrink-0">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-bold text-slate-500 uppercase tracking-wider">Order Total</span>
+            <span id="cartSubtotalText" class="text-lg font-extrabold font-mono text-slate-900">MVR 0</span>
+          </div>
+          <button
+            id="proceedTransferBtn"
+            type="button"
+            class="tactile w-full py-3.5 px-5 rounded-full bg-[#0066FF] hover:bg-[#0052CC] text-white text-sm font-extrabold shadow-md shadow-blue-600/20 flex items-center justify-center gap-2"
+          >
+            <span>Bank Transfer &amp; Send Slip</span>
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- =====================================================================
+         ACCOUNT TRANSFER & VIBER / WHATSAPP SLIP DISPATCH MODAL
+         ===================================================================== -->
+    <div id="checkoutSheet" class="fixed inset-0 z-50 sheet-hidden" aria-hidden="true">
+      <div id="checkoutBackdrop" class="sheet-backdrop fixed inset-0 bg-slate-900/50 backdrop-blur-xs"></div>
+
+      <div class="sheet-panel fixed bottom-0 left-0 right-0 max-w-[430px] mx-auto bg-white rounded-t-3xl border-t border-[#E2E8F0] shadow-2xl max-h-[92dvh] flex flex-col">
+        <div class="pt-2.5 pb-1 flex justify-center shrink-0">
+          <div class="w-10 h-1 rounded-full bg-slate-300"></div>
+        </div>
+
+        <div class="px-4 py-3 border-b border-[#E2E8F0] flex items-center justify-between shrink-0">
+          <div>
+            <span class="inline-block text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full mb-1">
+              Bank Transfer
+            </span>
+            <h2 class="text-base font-extrabold text-slate-900">Pay &amp; Send Transfer Slip</h2>
+          </div>
+          <button id="closeCheckoutBtn" type="button" class="tactile w-8 h-8 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center font-bold text-sm">
+            ×
+          </button>
+        </div>
+
+        <div class="flex-1 overflow-y-auto scroll-momentum px-4 py-3.5 space-y-4">
+          <!-- Total Banner -->
+          <div class="p-3.5 rounded-2xl bg-[#EFF6FF] border border-blue-200/80 flex items-center justify-between gap-2">
+            <div>
+              <p class="text-[11px] font-bold text-blue-700">Exact Transfer Amount</p>
+              <p id="checkoutTotalAmount" class="text-xl font-extrabold font-mono text-slate-900 tracking-tight mt-0.5">MVR 0</p>
+            </div>
+            <button
+              id="copyAmountBtn"
+              type="button"
+              class="tactile px-3.5 py-2 rounded-full bg-white hover:bg-blue-50 border border-blue-200 text-[#0066FF] text-xs font-extrabold shadow-2xs"
+            >
+              Copy Total
+            </button>
+          </div>
+
+          <!-- Bank Accounts -->
+          <div>
+            <p class="text-xs font-extrabold text-slate-800 mb-2">1. Transfer to BML or MIB:</p>
+            <div id="bankAccountsList" class="space-y-2">
+              <!-- Bank cards injected via JS -->
+            </div>
+          </div>
+
+          <!-- Order Summary Box -->
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <p class="text-xs font-extrabold text-slate-800">2. Copy order &amp; send slip:</p>
+              <span id="orderRefBadge" class="text-[11px] font-mono font-bold text-[#0066FF]">#MM-0000</span>
+            </div>
+            <div class="p-3 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0]">
+              <pre id="orderSummaryPreview" class="text-[11px] leading-relaxed font-mono text-slate-700 whitespace-pre-wrap break-words"></pre>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sticky Transfer Action Footer -->
+        <div class="px-4 pt-3 pb-2 border-t border-[#E2E8F0] bg-[#F8FAFC] space-y-2 shrink-0">
+          <button
+            id="copyOrderBtn"
+            type="button"
+            class="tactile w-full py-3 px-4 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold flex items-center justify-center gap-2 shadow-xs"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+            </svg>
+            <span id="copyOrderBtnLabel">Copy Order</span>
+          </button>
+
+          <div class="grid grid-cols-2 gap-2">
+            <a
+              id="viberSendLink"
+              href="#"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="tactile py-2.5 px-3 rounded-full bg-[#7360F2] text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-2xs"
+            >
+              <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24">
+                <path d="M11.4 0C5.5 0 1.2 4 1.2 9.6c0 3.1 1.4 5.8 3.8 7.5v3.7c0 .6.7.9 1.2.5l3.2-2.4c.6.1 1.3.2 2 .2 5.9 0 10.2-4 10.2-9.5S17.3 0 11.4 0zm5.2 13.5c-.2.6-1.2 1.2-1.7 1.3-.5.1-1.1.1-1.8-.1-.4-.1-1-.3-1.7-.6-2.9-1.2-4.8-4.1-4.9-4.3-.1-.2-1.2-1.6-1.2-3 0-1.4.7-2.1 1-2.4.3-.3.6-.4.8-.4h.6c.2 0 .4 0 .6.5.2.6.8 1.9.9 2 .1.1.1.3 0 .5-.1.2-.2.3-.3.5-.2.2-.3.3-.4.5-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.4 2.5 1.5.3.1.5.1.7-.1.2-.2.8-.9 1-1.2.2-.3.4-.3.7-.2.3.1 1.8.8 2.1 1 .3.2.5.2.6.4.1.2.1.8-.1 1.4z"/>
+              </svg>
+              <span>Viber Slip</span>
+            </a>
+
+            <a
+              id="whatsappSendLink"
+              href="#"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="tactile py-2.5 px-3 rounded-full bg-[#16A34A] text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-2xs"
+            >
+              <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24">
+                <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.82 14.01c-.24.68-1.41 1.3-1.95 1.38-.5.08-1.13.11-1.82-.11-.42-.13-.96-.31-1.65-.61-2.9-1.25-4.79-4.17-4.94-4.37-.14-.19-1.18-1.57-1.18-2.99 0-1.42.74-2.12 1.01-2.41.26-.29.58-.36.77-.36.19 0 .39 0 .56.01.18.01.42-.07.66.5.24.58.82 2.01.89 2.15.07.14.12.31.02.5-.1.19-.14.31-.29.48-.14.17-.3.38-.43.51-.14.14-.29.3-.13.58.17.29.74 1.22 1.59 1.98 1.09.97 2.01 1.27 2.3 1.42.29.14.46.12.63-.07.17-.19.72-.84.91-1.13.19-.29.39-.24.65-.14.26.1 1.68.79 1.97.94.29.14.48.22.55.34.07.12.07.69-.17 1.37z"/>
+              </svg>
+              <span>WhatsApp Slip</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- =====================================================================
+         ADD TO HOME SCREEN (A2HS) GUIDE SHEET (IOS / ANDROID / STANDALONE)
+         ===================================================================== -->
+    <div id="installSheet" class="fixed inset-0 z-50 sheet-hidden" aria-hidden="true">
+      <div id="installBackdrop" class="sheet-backdrop fixed inset-0 bg-slate-900/45 backdrop-blur-xs"></div>
+
+      <div class="sheet-panel fixed bottom-0 left-0 right-0 max-w-[430px] mx-auto bg-white rounded-t-3xl border-t border-[#E2E8F0] shadow-2xl max-h-[85dvh] flex flex-col">
+        <div class="pt-2.5 pb-1 flex justify-center shrink-0">
+          <div class="w-10 h-1 rounded-full bg-slate-300"></div>
+        </div>
+
+        <div class="px-4 py-3 border-b border-[#E2E8F0] flex items-center justify-between shrink-0">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-2xl bg-[#0066FF] text-white font-extrabold text-xs flex items-center justify-center shadow-xs">
+              MM
+            </div>
+            <div>
+              <h2 class="text-sm font-extrabold text-slate-900">Add MotorMania to Home Screen</h2>
+              <p id="standaloneStatusText" class="text-[11px] font-medium text-slate-500">Full-screen app experience without browser bars</p>
+            </div>
+          </div>
+          <button id="closeInstallBtn" type="button" class="tactile w-8 h-8 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center font-bold text-sm">
+            ×
+          </button>
+        </div>
+
+        <div class="p-4 overflow-y-auto scroll-momentum space-y-3 text-xs text-slate-600">
+          <div id="nativeInstallBox" class="hidden p-3.5 rounded-2xl bg-[#EFF6FF] border border-blue-200">
+            <p class="font-extrabold text-slate-900 mb-1">One-Tap Install Ready</p>
+            <p class="text-[11px] text-slate-600 mb-3">Install MotorMania directly onto your device home screen.</p>
+            <button id="sheetInstallNowBtn" type="button" class="tactile w-full py-2.5 px-4 rounded-full bg-[#0066FF] text-white font-extrabold text-xs shadow-xs">
+              Install MotorMania Now
+            </button>
+          </div>
+
+          <div class="p-3.5 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2">
+            <p class="font-extrabold text-slate-900">iPhone / iPad (Safari)</p>
+            <ol class="list-decimal pl-4 space-y-1.5 text-[11px] text-slate-600">
+              <li>Tap the <strong class="text-slate-900">Share</strong> button (square with arrow up) in Safari.</li>
+              <li>Scroll down and tap <strong class="text-slate-900">Add to Home Screen</strong>.</li>
+              <li>Tap <strong class="text-slate-900">Add</strong> in the top-right corner.</li>
+            </ol>
+          </div>
+
+          <div class="p-3.5 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2">
+            <p class="font-extrabold text-slate-900">Android (Chrome)</p>
+            <ol class="list-decimal pl-4 space-y-1.5 text-[11px] text-slate-600">
+              <li>Tap the <strong class="text-slate-900">⋮ menu</strong> in the top-right corner.</li>
+              <li>Tap <strong class="text-slate-900">Install app</strong> or <strong class="text-slate-900">Add to Home screen</strong>.</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- =====================================================================
+         DAILY CSV SYNC & TEST MODAL
+         ===================================================================== -->
+    <div id="csvToolSheet" class="fixed inset-0 z-50 sheet-hidden" aria-hidden="true">
+      <div id="csvToolBackdrop" class="sheet-backdrop fixed inset-0 bg-slate-900/45 backdrop-blur-xs"></div>
+      <div class="sheet-panel fixed bottom-0 left-0 right-0 max-w-[430px] mx-auto bg-white rounded-t-3xl border-t border-[#E2E8F0] shadow-2xl max-h-[86dvh] flex flex-col">
+        <div class="pt-2.5 pb-1 flex justify-center shrink-0">
+          <div class="w-10 h-1 rounded-full bg-slate-300"></div>
+        </div>
+        <div class="px-4 py-3 border-b border-[#E2E8F0] flex items-center justify-between shrink-0">
+          <h2 class="text-sm font-extrabold text-slate-900">Daily CSV Inventory Sync</h2>
+          <button id="closeCsvToolBtn" type="button" class="tactile w-8 h-8 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center font-bold text-sm">
+            ×
+          </button>
+        </div>
+        <div class="p-4 overflow-y-auto scroll-momentum space-y-3.5 text-xs text-slate-600">
+          <p class="text-[11px] text-slate-500 leading-relaxed">
+            Replace <code class="px-1.5 py-0.5 rounded bg-slate-100 font-mono text-slate-800">inventory.csv</code> in your repository daily to sync stock, prices, and variants. Test any CSV export locally below:
+          </p>
+          <div class="p-3 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] font-mono text-[10px] text-slate-700 overflow-x-auto">
+            SKU,ProductGroup,Name,Variant,BikeModel,Price,Stock,Image
+          </div>
+          <div class="flex flex-col gap-2">
+            <label class="tactile cursor-pointer py-3 px-4 rounded-full bg-[#0066FF] hover:bg-[#0052CC] text-white font-extrabold text-center text-xs shadow-xs">
+              <span>Load Local inventory.csv</span>
+              <input id="csvFileInput" type="file" accept=".csv,text/csv" class="hidden" />
+            </label>
+            <button id="downloadSampleCsvBtn" type="button" class="tactile py-2.5 px-4 rounded-full bg-white hover:bg-slate-50 border border-[#E2E8F0] text-slate-800 font-bold text-xs">
+              Download Sample CSV Template
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- =====================================================================
+         ADMIN PASSWORD PROMPT MODAL
+         ===================================================================== -->
+    <div id="adminAuthSheet" class="fixed inset-0 z-50 sheet-hidden" aria-hidden="true">
+      <div id="adminAuthBackdrop" class="sheet-backdrop fixed inset-0 bg-slate-900/50 backdrop-blur-xs"></div>
+      <div class="sheet-panel fixed bottom-0 left-0 right-0 max-w-[430px] mx-auto bg-white rounded-t-3xl border-t border-[#E2E8F0] shadow-2xl flex flex-col">
+        <div class="pt-2.5 pb-1 flex justify-center shrink-0">
+          <div class="w-10 h-1 rounded-full bg-slate-300"></div>
+        </div>
+        <div class="px-4 py-3 border-b border-[#E2E8F0] flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <div class="w-8 h-8 rounded-xl bg-slate-900 text-amber-400 flex items-center justify-center">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+              </svg>
+            </div>
+            <div>
+              <h2 class="text-sm font-extrabold text-slate-900">Unlock Admin Portal</h2>
+              <p class="text-[11px] text-slate-500">Edit stock, prices, photos &amp; merge shipments</p>
+            </div>
+          </div>
+          <button id="closeAdminAuthBtn" type="button" class="tactile w-8 h-8 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center font-bold text-sm">
+            ×
+          </button>
+        </div>
+        <form id="adminAuthForm" class="p-4 space-y-3">
+          <div>
+            <label for="adminPasswordInput" class="block text-xs font-bold text-slate-700 mb-1">Admin Password</label>
+            <input
+              id="adminPasswordInput"
+              type="password"
+              autocomplete="current-password"
+              placeholder="Enter admin password"
+              class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 focus:border-[#0066FF] focus:bg-white focus:outline-none text-sm font-mono"
+            />
+            <p id="adminAuthError" class="hidden text-[11px] font-bold text-rose-600 mt-1.5">Incorrect password. Try again.</p>
+          </div>
+          <button type="submit" class="tactile w-full py-3 px-4 rounded-full bg-[#0066FF] hover:bg-[#0052CC] text-white text-xs font-extrabold shadow-md shadow-blue-600/20">
+            Unlock Editing
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- =====================================================================
+         ADMIN ADD / EDIT ITEM MODAL
+         ===================================================================== -->
+    <div id="itemEditorSheet" class="fixed inset-0 z-50 sheet-hidden" aria-hidden="true">
+      <div id="itemEditorBackdrop" class="sheet-backdrop fixed inset-0 bg-slate-900/50 backdrop-blur-xs"></div>
+      <div class="sheet-panel fixed bottom-0 left-0 right-0 max-w-[430px] mx-auto bg-white rounded-t-3xl border-t border-[#E2E8F0] shadow-2xl max-h-[92dvh] flex flex-col">
+        <div class="pt-2.5 pb-1 flex justify-center shrink-0">
+          <div class="w-10 h-1 rounded-full bg-slate-300"></div>
+        </div>
+        <div class="px-4 py-3 border-b border-[#E2E8F0] flex items-center justify-between shrink-0">
+          <div>
+            <span id="itemEditorModeBadge" class="inline-block text-[10px] font-extrabold uppercase tracking-wider text-[#0066FF] bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full mb-0.5">
+              Admin Editor
+            </span>
+            <h2 id="itemEditorTitle" class="text-base font-extrabold text-slate-900">Add New Part</h2>
+          </div>
+          <button id="closeItemEditorBtn" type="button" class="tactile w-8 h-8 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center font-bold text-sm">
+            ×
+          </button>
+        </div>
+
+        <form id="itemEditorForm" class="flex-1 overflow-y-auto scroll-momentum p-4 space-y-3 text-xs">
+          <input type="hidden" id="editOriginalSku" />
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label for="editSkuInput" class="block text-[11px] font-bold text-slate-700 mb-1">SKU *</label>
+              <input id="editSkuInput" type="text" required placeholder="e.g. 10012-BLK" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 focus:border-[#0066FF] focus:bg-white focus:outline-none font-mono font-bold text-slate-900" />
+            </div>
+            <div>
+              <label for="editBikeModelInput" class="block text-[11px] font-bold text-slate-700 mb-1">BikeModel *</label>
+              <input id="editBikeModelInput" list="bikeModelSuggestions" type="text" required placeholder="UNIVERSAL" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 focus:border-[#0066FF] focus:bg-white focus:outline-none font-bold uppercase text-slate-900" />
+              <datalist id="bikeModelSuggestions">
+                <option value="UNIVERSAL"></option>
+                <option value="YAMAHA Y15ZR"></option>
+                <option value="YAMAHA Y16ZR"></option>
+                <option value="YAMAHA LC135"></option>
+                <option value="YAMAHA NMAX 155"></option>
+                <option value="YAMAHA AEROX"></option>
+                <option value="HONDA RSX150"></option>
+                <option value="HONDA RS150"></option>
+                <option value="HONDA WAVE 125"></option>
+                <option value="HONDA AIRBLADE"></option>
+                <option value="SUZUKI GN125"></option>
+              </datalist>
+            </div>
+          </div>
+
+          <div>
+            <label for="editNameInput" class="block text-[11px] font-bold text-slate-700 mb-1">Product Name *</label>
+            <input id="editNameInput" type="text" required placeholder="e.g. Triangle Mirror" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 focus:border-[#0066FF] focus:bg-white focus:outline-none font-bold text-slate-900" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label for="editVariantInput" class="block text-[11px] font-bold text-slate-700 mb-1">Variant (Optional)</label>
+              <input id="editVariantInput" type="text" placeholder="Blank if none (e.g. BLACK)" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 focus:border-[#0066FF] focus:bg-white focus:outline-none font-semibold text-slate-900" />
+            </div>
+            <div>
+              <label for="editProductGroupInput" class="block text-[11px] font-bold text-slate-700 mb-1">ProductGroup</label>
+              <input id="editProductGroupInput" type="text" placeholder="Auto-generated GRP-..." class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 focus:border-[#0066FF] focus:bg-white focus:outline-none font-mono text-[11px] text-slate-700" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label for="editPriceInput" class="block text-[11px] font-bold text-slate-700 mb-1">Price (MVR) *</label>
+              <input id="editPriceInput" type="number" step="0.01" min="0" required placeholder="600" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 focus:border-[#0066FF] focus:bg-white focus:outline-none font-mono font-bold text-slate-900" />
+            </div>
+            <div>
+              <label for="editStockInput" class="block text-[11px] font-bold text-slate-700 mb-1">Stock Qty *</label>
+              <input id="editStockInput" type="number" step="1" min="0" required placeholder="5" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 focus:border-[#0066FF] focus:bg-white focus:outline-none font-mono font-bold text-slate-900" />
+            </div>
+          </div>
+
+          <!-- Other Variants in Same Product Group Switcher -->
+          <div id="editSiblingVariantsZone" class="hidden p-3 rounded-2xl bg-blue-50/60 border border-blue-200/80 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-extrabold text-slate-800">Variants in this Product Group</span>
+              <button type="button" id="addVariantToGroupBtn" class="tactile px-2.5 py-1 rounded-full bg-[#0066FF] text-white text-[10px] font-extrabold">
+                + Add Variant
+              </button>
+            </div>
+            <div id="editSiblingVariantsList" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <!-- Image Manager (URL or Device Photo Upload) -->
+          <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <label class="text-[11px] font-extrabold text-slate-700">Product Image</label>
+              <button id="clearItemImageBtn" type="button" class="hidden text-[11px] font-bold text-rose-600 hover:underline">
+                Remove Image
+              </button>
+            </div>
+
+            <div class="flex items-center gap-3">
+              <div id="editImagePreviewBox" class="w-16 h-16 rounded-xl bg-white border border-slate-200 overflow-hidden flex items-center justify-center shrink-0 text-[10px] font-bold text-slate-400">
+                No Img
+              </div>
+              <div class="flex-1 space-y-1.5 min-w-0">
+                <label class="tactile cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white hover:bg-blue-50 border border-blue-200 text-[#0066FF] text-[11px] font-extrabold shadow-2xs">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                  </svg>
+                  <span>Upload Photo from Device</span>
+                  <input id="editImageFileInput" type="file" accept="image/*" class="hidden" />
+                </label>
+                <input
+                  id="editImageUrlInput"
+                  type="text"
+                  placeholder="Or paste image URL / ./images/part.jpg"
+                  class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 focus:border-[#0066FF] focus:outline-none text-[11px] font-mono text-slate-700"
+                />
+              </div>
+            </div>
+
+            <label id="applyImageAllVariantsWrap" class="hidden flex items-center gap-2 pt-1 border-t border-slate-200/80 cursor-pointer select-none">
+              <input id="applyImageAllVariantsCheck" type="checkbox" checked class="w-4 h-4 rounded text-[#0066FF] border-slate-300" />
+              <span class="text-[11px] font-semibold text-slate-700">Apply this image to all variants of this product</span>
+            </label>
+          </div>
+
+          <div id="deleteItemZone" class="hidden pt-2 border-t border-slate-100 flex items-center justify-between">
+            <span class="text-[11px] text-slate-500">Need to remove this SKU?</span>
+            <button id="deleteSingleSkuBtn" type="button" class="tactile px-3 py-1.5 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-[11px] font-extrabold">
+              Delete This SKU
+            </button>
+          </div>
+        </form>
+
+        <div class="p-4 border-t border-[#E2E8F0] bg-[#F8FAFC] shrink-0">
+          <button
+            id="saveItemEditorBtn"
+            type="submit"
+            form="itemEditorForm"
+            class="tactile w-full py-3.5 px-4 rounded-full bg-[#0066FF] hover:bg-[#0052CC] text-white text-xs font-extrabold shadow-md shadow-blue-600/20"
+          >
+            Save Item Changes
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- =====================================================================
+         SAFE SHIPMENT MERGE MODAL (ADD '+' DEFAULT, REPLACE '=' OPTIONAL)
+         ===================================================================== -->
+    <div id="shipmentMergeSheet" class="fixed inset-0 z-50 sheet-hidden" aria-hidden="true">
+      <div id="shipmentMergeBackdrop" class="sheet-backdrop fixed inset-0 bg-slate-900/50 backdrop-blur-xs"></div>
+      <div class="sheet-panel fixed bottom-0 left-0 right-0 max-w-[430px] mx-auto bg-white rounded-t-3xl border-t border-[#E2E8F0] shadow-2xl max-h-[92dvh] flex flex-col">
+        <div class="pt-2.5 pb-1 flex justify-center shrink-0">
+          <div class="w-10 h-1 rounded-full bg-slate-300"></div>
+        </div>
+        <div class="px-4 py-3 border-b border-[#E2E8F0] flex items-center justify-between shrink-0">
+          <div>
+            <span class="inline-block text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full mb-0.5">
+              Non-Destructive Merge
+            </span>
+            <h2 class="text-base font-extrabold text-slate-900">Import New Shipment</h2>
+          </div>
+          <button id="closeShipmentMergeBtn" type="button" class="tactile w-8 h-8 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center font-bold text-sm">
+            ×
+          </button>
+        </div>
+
+        <div class="flex-1 overflow-y-auto scroll-momentum p-4 space-y-3.5 text-xs">
+          <!-- File Drop / Selector -->
+          <label class="tactile cursor-pointer block p-4 rounded-2xl border-2 border-dashed border-emerald-300 bg-emerald-50/40 hover:bg-emerald-50 text-center">
+            <input id="shipmentFileInput" type="file" accept=".csv,.xls,.xlsx" class="hidden" />
+            <p id="shipmentFileNameLabel" class="text-xs font-extrabold text-slate-900">
+              Select Shipment Sheet (.csv, .xls, .xlsx)
+            </p>
+            <p class="text-[11px] text-slate-500 mt-0.5">
+              Supports clean inventory CSVs or raw POS exports • Unlisted items stay untouched
+            </p>
+          </label>
+
+          <!-- Stock & Price Merge Rules -->
+          <div class="p-3 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2.5">
+            <div>
+              <p class="text-[11px] font-extrabold text-slate-700 mb-1.5">1. When shipment SKU matches existing SKU:</p>
+              <div class="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  id="mergeStockAddBtn"
+                  class="tactile py-2 px-2.5 rounded-xl border text-[11px] font-extrabold bg-[#0066FF] text-white border-[#0066FF] shadow-2xs"
+                >
+                  Add (+) to Stock
+                </button>
+                <button
+                  type="button"
+                  id="mergeStockReplaceBtn"
+                  class="tactile py-2 px-2.5 rounded-xl border text-[11px] font-bold bg-white text-slate-700 border-slate-200"
+                >
+                  Replace (=) Stock
+                </button>
+              </div>
+            </div>
+
+            <div class="pt-2 border-t border-slate-200/80 space-y-1.5">
+              <label class="flex items-center gap-2 cursor-pointer select-none">
+                <input id="mergeUpdatePriceCheck" type="checkbox" class="w-4 h-4 rounded text-[#0066FF] border-slate-300" />
+                <span class="text-[11px] font-semibold text-slate-700">Also update existing item prices from shipment</span>
+              </label>
+              <label class="flex items-center gap-2 cursor-pointer select-none">
+                <input id="mergeIgnoreZeroNewCheck" type="checkbox" checked class="w-4 h-4 rounded text-[#0066FF] border-slate-300" />
+                <span class="text-[11px] font-semibold text-slate-700">Skip 0-stock rows when adding new SKUs</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Live Merge Preview Summary -->
+          <div id="shipmentPreviewSection" class="hidden space-y-2.5">
+            <div class="grid grid-cols-3 gap-2 text-center">
+              <div class="p-2.5 rounded-xl bg-blue-50 border border-blue-200">
+                <p id="mergeStatUpdated" class="text-base font-extrabold font-mono text-[#0066FF]">0</p>
+                <p class="text-[10px] font-bold text-slate-600">Updated SKUs</p>
+              </div>
+              <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200">
+                <p id="mergeStatNew" class="text-base font-extrabold font-mono text-emerald-700">0</p>
+                <p class="text-[10px] font-bold text-slate-600">New SKUs</p>
+              </div>
+              <div class="p-2.5 rounded-xl bg-slate-100 border border-slate-200">
+                <p id="mergeStatUntouched" class="text-base font-extrabold font-mono text-slate-700">0</p>
+                <p class="text-[10px] font-bold text-slate-600">Untouched</p>
+              </div>
+            </div>
+
+            <div class="rounded-2xl border border-slate-200 overflow-hidden">
+              <div class="max-h-48 overflow-y-auto">
+                <table class="w-full text-left border-collapse text-[11px]">
+                  <thead class="bg-slate-50 border-b border-slate-200 sticky top-0 text-[10px] font-extrabold text-slate-500">
+                    <tr>
+                      <th class="py-1.5 px-2.5">SKU / Part</th>
+                      <th class="py-1.5 px-2 text-right">Stock</th>
+                      <th class="py-1.5 px-2.5 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="shipmentPreviewBody" class="divide-y divide-slate-100"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="p-4 border-t border-[#E2E8F0] bg-[#F8FAFC] shrink-0">
+          <button
+            id="applyShipmentMergeBtn"
+            type="button"
+            disabled
+            class="tactile w-full py-3.5 px-4 rounded-full bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:pointer-events-none text-white text-xs font-extrabold shadow-md shadow-emerald-600/20"
+          >
+            Apply Shipment Merge
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- =====================================================================
+         FLOATING TOAST NOTIFICATION
+         ===================================================================== -->
+    <div id="toast" class="fixed left-1/2 -translate-x-1/2 z-[60] pointer-events-none opacity-0 -translate-y-2 transition-all duration-200" style="top: calc(74px + var(--sat));">
+      <div class="px-4 py-2 rounded-full bg-slate-900 text-white text-xs font-bold shadow-xl flex items-center gap-2 whitespace-nowrap">
+        <span class="w-2 h-2 rounded-full bg-[#10B981]"></span>
+        <span id="toastMessage">Copied</span>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- =====================================================================
+       APPLICATION CONFIGURATION & LOGIC
+       ===================================================================== -->
+  <script>
+    /**
+     * =========================================================================
+     * 1. STOREFRONT CONFIGURATION (EDIT THESE VALUES FOR PRODUCTION)
+     * =========================================================================
+     */
+    const CONFIG = {
+      storeName: 'MotorMania',
+      domain: 'motormania.mv',
+      currency: 'MVR',
+      csvUrl: './inventory.csv',
+      useBuiltInFallback: true,
+
+      // Admin Portal Passcode (Unlocks local editing, image upload & shipment merge)
+      adminPassword: 'Nihaan9407#',
+      localStorageKey: 'mm_admin_catalog_v1',
+
+      // Bank Transfer Details (Replace placeholders with your real BML & MIB accounts)
+      bankAccounts: [
+        {
+          bank: 'BML (Bank of Maldives)',
+          accountName: 'MOTORMANIA PVT LTD',
+          accountNumber: '7730000000000',
+          accentClass: 'bg-[#F43F5E]'
+        },
+        {
+          bank: 'MIB (Maldives Islamic Bank)',
+          accountName: 'MOTORMANIA PVT LTD',
+          accountNumber: '9010000000000',
+          accentClass: 'bg-[#10B981]'
+        }
+      ],
+
+      // Designated numbers for receiving transfer slips (country code + number, no +)
+      viberNumber: '9607000000',
+      whatsappNumber: '9607000000',
+      lowStockThreshold: 3
+    };
+
+    /**
+     * =========================================================================
+     * 2. BUILT-IN SAMPLE INVENTORY
+     * =========================================================================
+     */
+    const BUILTIN_INVENTORY = [
+      {
+        sku: '10001',
+        productGroup: 'GRP-TRIANGLE-MIRROR-UNIVERSAL',
+        name: 'TRIANGLE MIRROR',
+        variant: 'BLACK',
+        bikeModel: 'UNIVERSAL',
+        price: 350,
+        stock: 5,
+        image: ''
+      },
+      {
+        sku: '10002',
+        productGroup: 'GRP-TRIANGLE-MIRROR-UNIVERSAL',
+        name: 'TRIANGLE MIRROR',
+        variant: 'BLUE',
+        bikeModel: 'UNIVERSAL',
+        price: 350,
+        stock: 5,
+        image: ''
+      },
+      {
+        sku: '10003',
+        productGroup: 'GRP-TRIANGLE-MIRROR-UNIVERSAL',
+        name: 'TRIANGLE MIRROR',
+        variant: 'GOLD',
+        bikeModel: 'UNIVERSAL',
+        price: 350,
+        stock: 35,
+        image: ''
+      },
+      {
+        sku: '10004',
+        productGroup: 'GRP-TRIANGLE-MIRROR-UNIVERSAL',
+        name: 'TRIANGLE MIRROR',
+        variant: 'RED',
+        bikeModel: 'UNIVERSAL',
+        price: 350,
+        stock: 17,
+        image: ''
+      },
+      {
+        sku: '10012',
+        productGroup: 'GRP-STEALTH-MIRROR-UNIVERSAL',
+        name: 'STEALTH MIRROR',
+        variant: '',
+        bikeModel: 'UNIVERSAL',
+        price: 600,
+        stock: 28,
+        image: ''
+      },
+      {
+        sku: '10017',
+        productGroup: 'GRP-UNIVERSAL-MINI-SIGNAL-LIGHT',
+        name: 'UNIVERSAL MINI SIGNAL LIGHT',
+        variant: 'BLACK',
+        bikeModel: 'UNIVERSAL',
+        price: 250,
+        stock: 4,
+        image: ''
+      },
+      {
+        sku: '10019',
+        productGroup: 'GRP-UNIVERSAL-MINI-SIGNAL-LIGHT',
+        name: 'UNIVERSAL MINI SIGNAL LIGHT',
+        variant: 'GOLD',
+        bikeModel: 'UNIVERSAL',
+        price: 250,
+        stock: 2,
+        image: ''
+      },
+      {
+        sku: '10020',
+        productGroup: 'GRP-UNIVERSAL-MINI-SIGNAL-LIGHT',
+        name: 'UNIVERSAL MINI SIGNAL LIGHT',
+        variant: 'RED',
+        bikeModel: 'UNIVERSAL',
+        price: 250,
+        stock: 4,
+        image: ''
+      },
+      {
+        sku: '10031',
+        productGroup: 'GRP-TINTED-METER-LENS-Y15ZR',
+        name: '(V1) TINTED METER LENS',
+        variant: '',
+        bikeModel: 'YAMAHA Y15ZR',
+        price: 250,
+        stock: 11,
+        image: ''
+      },
+      {
+        sku: '10032',
+        productGroup: 'GRP-HEADLAMP-VISOR-WAVE125',
+        name: 'HONDA WAVE 125S/125I (2007) HEADLAMP VISOR',
+        variant: 'WHITE',
+        bikeModel: 'HONDA WAVE 125',
+        price: 300,
+        stock: 10,
+        image: ''
+      }
+    ];
+
+    /**
+     * =========================================================================
+     * 3. APPLICATION STATE
+     * =========================================================================
+     */
+    const state = {
+      rawRows: [],
+      products: [],
+      selectedVariants: {},
+      searchQuery: '',
+      selectedBike: 'All',
+      inStockOnly: false,
+      cart: [],
+      checkoutMode: 'cart',
+      instantItem: null,
+      detailProductId: null,
+      currentOrderRef: '',
+      deferredInstallPrompt: null,
+      // Admin Portal & Shipment Merge State
+      isAdmin: false,
+      hasLocalDraft: false,
+      lastMergeSnapshot: null,
+      shipmentIncomingRows: [],
+      mergeStockMode: 'add' // 'add' | 'replace'
+    };
+
+    /**
+     * =========================================================================
+     * 4. DYNAMIC PWA MANIFEST & INLINE SVG APP ICON INJECTION
+     * =========================================================================
+     */
+    function createAppIconDataUri(size = 192) {
+      const svg = `
+        <svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 192 192">
+          <rect width="192" height="192" rx="44" fill="#0066FF"/>
+          <text x="96" y="116" text-anchor="middle" fill="#FFFFFF" font-family="Plus Jakarta Sans, Arial, sans-serif" font-weight="800" font-size="68" letter-spacing="-3">MM</text>
+        </svg>
+      `.trim();
+      return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    }
+
+    function setupPWAManifestAndIcons() {
+      const iconUrl = createAppIconDataUri(192);
+
+      let appleIcon = document.querySelector('link[rel="apple-touch-icon"]');
+      if (!appleIcon) {
+        appleIcon = document.createElement('link');
+        appleIcon.rel = 'apple-touch-icon';
+        document.head.appendChild(appleIcon);
+      }
+      appleIcon.href = iconUrl;
+
+      let favicon = document.querySelector('link[rel="icon"]');
+      if (!favicon) {
+        favicon = document.createElement('link');
+        favicon.rel = 'icon';
+        document.head.appendChild(favicon);
+      }
+      favicon.href = iconUrl;
+
+      const manifest = {
+        name: CONFIG.storeName,
+        short_name: CONFIG.storeName,
+        description: 'MotorMania Maldives mobile motorcycle spare parts storefront',
+        start_url: './',
+        display: 'standalone',
+        orientation: 'portrait',
+        background_color: '#F4F6F9',
+        theme_color: '#0066FF',
+        icons: [
+          {
+            src: iconUrl,
+            sizes: '192x192',
+            type: 'image/svg+xml',
+            purpose: 'any maskable'
+          }
+        ]
+      };
+
+      const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+      const manifestUrl = URL.createObjectURL(manifestBlob);
+
+      let manifestLink = document.querySelector('link[rel="manifest"]');
+      if (!manifestLink) {
+        manifestLink = document.createElement('link');
+        manifestLink.rel = 'manifest';
+        document.head.appendChild(manifestLink);
+      }
+      manifestLink.href = manifestUrl;
+    }
+
+    function isStandaloneMode() {
+      return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    }
+
+    function isIOSDevice() {
+      return /iphone|ipad|ipod/i.test(window.navigator.userAgent);
+    }
+
+    function setupA2HSPrompt() {
+      const banner = document.getElementById('a2hsBanner');
+      const titleEl = document.getElementById('a2hsBannerTitle');
+      const subEl = document.getElementById('a2hsBannerSub');
+      const actionBtn = document.getElementById('a2hsActionBtn');
+      const dismissBtn = document.getElementById('a2hsDismissBtn');
+      const standaloneText = document.getElementById('standaloneStatusText');
+      const nativeBox = document.getElementById('nativeInstallBox');
+
+      if (isStandaloneMode()) {
+        standaloneText.textContent = 'Running in installed Home Screen app mode';
+        banner.classList.add('hidden');
+        return;
+      }
+
+      const dismissed = localStorage.getItem('mm_a2hs_dismissed') === '1';
+
+      window.addEventListener('beforeinstallprompt', e => {
+        e.preventDefault();
+        state.deferredInstallPrompt = e;
+        nativeBox.classList.remove('hidden');
+        titleEl.textContent = 'Install MotorMania App';
+        subEl.textContent = 'Add straight to your home screen';
+        actionBtn.textContent = 'Install';
+        if (!dismissed) banner.classList.remove('hidden');
+      });
+
+      window.addEventListener('appinstalled', () => {
+        state.deferredInstallPrompt = null;
+        banner.classList.add('hidden');
+        toggleSheet('installSheet', false);
+        showToast('MotorMania added to Home Screen!');
+      });
+
+      if (isIOSDevice() && !dismissed) {
+        titleEl.textContent = 'Add MotorMania to Home Screen';
+        subEl.textContent = 'Tap Share → Add to Home Screen';
+        actionBtn.textContent = 'Guide';
+        banner.classList.remove('hidden');
+      } else if (!dismissed) {
+        titleEl.textContent = 'Add to Home Screen';
+        subEl.textContent = 'Install as a mobile app icon';
+        actionBtn.textContent = 'How To';
+        banner.classList.remove('hidden');
+      }
+
+      const triggerInstall = async () => {
+        if (state.deferredInstallPrompt) {
+          state.deferredInstallPrompt.prompt();
+          const { outcome } = await state.deferredInstallPrompt.userChoice;
+          if (outcome === 'accepted') {
+            banner.classList.add('hidden');
+          }
+          state.deferredInstallPrompt = null;
+        } else {
+          toggleSheet('installSheet', true);
+        }
+      };
+
+      actionBtn.addEventListener('click', triggerInstall);
+      document.getElementById('sheetInstallNowBtn').addEventListener('click', triggerInstall);
+
+      dismissBtn.addEventListener('click', () => {
+        localStorage.setItem('mm_a2hs_dismissed', '1');
+        banner.classList.add('hidden');
+      });
+
+      document.getElementById('openInstallGuideBtn').addEventListener('click', () => {
+        toggleSheet('installSheet', true);
+      });
+    }
+
+    /**
+     * =========================================================================
+     * 5. RFC-4180 CSV PARSER, BIKE MODEL NORMALIZER & SMART PRODUCT GROUPING
+     * =========================================================================
+     */
+    const BROAD_CATEGORY_GROUPS = new Set([
+      'mirrors',
+      'lights, visors & meters',
+      'lights & signals',
+      'body & fairings',
+      'suspension & chassis',
+      'suspension & forks',
+      'brakes & fluids',
+      'brakes',
+      'controls, locks & footrests',
+      'footrests & controls',
+      'engine & drivetrain',
+      'helmets & gear',
+      'accessories & care',
+      'accessories & fluids'
+    ]);
+
+    const POS_TYPO_FIXES = [
+      { find: 'REA VIEW', replace: 'REAR VIEW' },
+      { find: 'BREAK FLUID', replace: 'BRAKE FLUID' },
+      { find: 'FULID', replace: 'FLUID' },
+      { find: 'MULTIPE COLOURS', replace: 'MULTIPLE COLOURS' },
+      { find: 'RACHING', replace: 'RACING' },
+      { find: 'YANAHA', replace: 'YAMAHA' },
+      { find: 'YAHAMA', replace: 'YAMAHA' },
+      { find: 'UNVERSAL', replace: 'UNIVERSAL' }
+    ];
+
+    const BIKE_DETECT_RULES = [
+      { regex: /\bY15ZR\b.*\bV1\/V2\b|\bY15\b.*\bV1\/V2\b/i, label: 'YAMAHA Y15ZR (V1/V2)' },
+      { regex: /\bY15ZR\b|\bY15\b/i, label: 'YAMAHA Y15ZR' },
+      { regex: /\bY16ZR\b|\bY16\b/i, label: 'YAMAHA Y16ZR' },
+      { regex: /\bLC135\b|\b135LC\b/i, label: 'YAMAHA LC135' },
+      { regex: /\bNMAX\s*155\b|\bNMAX\b/i, label: 'YAMAHA NMAX 155' },
+      { regex: /\bAEROX\s*155\b|\bAEROX\b|\bNVX\b/i, label: 'YAMAHA AEROX' },
+      { regex: /\bRSX\s*150\b|\bRSX150\b|\bRS-X\b/i, label: 'HONDA RSX150' },
+      { regex: /\bRS\s*150\b|\bRS150R?\b/i, label: 'HONDA RS150' },
+      { regex: /\bWAVE\s*125\b|\bWAVE125\b/i, label: 'HONDA WAVE 125' },
+      { regex: /\bAIRBLADE\b|\bAIR\s*BLADE\b/i, label: 'HONDA AIRBLADE' },
+      { regex: /\bGN\s*125\b|\bGN125\b/i, label: 'SUZUKI GN125' },
+      { regex: /\bUNIVERSAL\b/i, label: 'UNIVERSAL' }
+    ];
+
+    function sanitizeVariantLabel(raw) {
+      const val = String(raw || '').trim();
+      if (!val || val.toLowerCase() === 'standard') return '';
+      return val;
+    }
+
+    function normalizeBikeModels(raw) {
+      const parts = String(raw || '')
+        .split('/')
+        .map(s => s.replace(/\s+/g, ' ').trim().toUpperCase())
+        .filter(Boolean);
+      const unique = [];
+      parts.forEach(p => {
+        if (!unique.includes(p)) unique.push(p);
+      });
+      return unique.length > 0 ? unique : ['UNIVERSAL'];
+    }
+
+    function suggestProductGroup(name, bikeModel) {
+      const slugify = s =>
+        String(s || '')
+          .toUpperCase()
+          .replace(/[^A-Z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '');
+      return `GRP-${slugify(name) || 'ITEM'}-${slugify(bikeModel || 'UNIVERSAL') || 'UNIVERSAL'}`.slice(0, 64);
+    }
+
+    function normalizeRawRow(r, idx = 0) {
+      const sku = String(r.sku || r.SKU || r['#code'] || r.code || `MM-${idx + 1}`).trim();
+      let name = String(r.name || r.Name || r.Description || r.description || 'Motorcycle Part').replace(/\s+/g, ' ').trim();
+      let variant = sanitizeVariantLabel(r.variant !== undefined ? r.variant : r.Variant);
+      let rawModel = r.bikeModel !== undefined ? r.bikeModel : r.BikeModel;
+
+      // Support raw POS exports where Description contains "PART NAME - VARIANT"
+      if (variant === '' && name.includes(' - ')) {
+        const dashIdx = name.lastIndexOf(' - ');
+        const cand = name.slice(dashIdx + 3).trim();
+        if (cand && cand.length <= 26 && cand.toLowerCase() !== 'standard') {
+          variant = cand.toUpperCase();
+          name = name.slice(0, dashIdx).trim();
+        }
+      }
+
+      POS_TYPO_FIXES.forEach(rule => {
+        name = name.replace(new RegExp(`\\b${rule.find}\\b`, 'gi'), rule.replace);
+      });
+
+      if (!rawModel) {
+        const matched = [];
+        BIKE_DETECT_RULES.forEach(rule => {
+          if (rule.regex.test(name) && !matched.includes(rule.label)) matched.push(rule.label);
+        });
+        const specific = matched.filter(m => m !== 'UNIVERSAL');
+        rawModel = specific.length > 0 ? specific.join(' / ') : 'UNIVERSAL';
+      }
+
+      const bikeModel = normalizeBikeModels(rawModel).join(' / ');
+      const rawPg = String(r.productGroup !== undefined ? r.productGroup : (r.ProductGroup || '')).trim();
+      const productGroup = rawPg && !BROAD_CATEGORY_GROUPS.has(rawPg.toLowerCase())
+        ? rawPg
+        : suggestProductGroup(name, bikeModel);
+
+      const rawPrice = r.price !== undefined ? r.price : (r.Price !== undefined ? r.Price : r['Selling Price']);
+      const parsedPrice = parseFloat(String(rawPrice ?? '0').replace(/[^0-9.]/g, '')) || 0;
+      const price = Number.isInteger(parsedPrice) ? parsedPrice : parseFloat(parsedPrice.toFixed(2));
+
+      const rawStock = r.stock !== undefined ? r.stock : (r.Stock !== undefined ? r.Stock : r['This Outlet Stock Balance']);
+      const stock = Math.max(0, parseInt(String(rawStock ?? '0').replace(/[^0-9-]/g, ''), 10) || 0);
+      const image = String(r.image !== undefined ? r.image : (r.Image || '')).trim();
+
+      return {
+        sku,
+        productGroup,
+        name,
+        variant,
+        bikeModel,
+        price,
+        stock,
+        image
+      };
+    }
+
+    function parseCSV(text) {
+      const rows = [];
+      let row = [];
+      let cell = '';
+      let inQuotes = false;
+
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        const next = text[i + 1];
+
+        if (ch === '"') {
+          if (inQuotes && next === '"') {
+            cell += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (ch === ',' && !inQuotes) {
+          row.push(cell.trim());
+          cell = '';
+        } else if ((ch === '\n' || (ch === '\r' && next === '\n')) && !inQuotes) {
+          if (ch === '\r') i++;
+          row.push(cell.trim());
+          if (row.some(c => c !== '')) rows.push(row);
+          row = [];
+          cell = '';
+        } else {
+          cell += ch;
+        }
+      }
+      if (cell !== '' || row.length > 0) {
+        row.push(cell.trim());
+        if (row.some(c => c !== '')) rows.push(row);
+      }
+
+      if (rows.length < 2) return [];
+
+      const headers = rows[0].map(h => h.toLowerCase().replace(/[^a-z0-9]/g, ''));
+      const pick = (r, keys) => {
+        const idx = headers.findIndex(h => keys.includes(h));
+        return idx !== -1 && r[idx] !== undefined ? r[idx] : '';
+      };
+
+      return rows.slice(1).map((r, idx) => normalizeRawRow({
+        sku: pick(r, ['sku', 'code', 'itemcode', 'id']) || `MM-${idx + 1}`,
+        productGroup: pick(r, ['productgroup', 'parentsku', 'group', 'groupid']),
+        name: pick(r, ['name', 'productname', 'title', 'item', 'description']) || 'Motorcycle Part',
+        variant: pick(r, ['variant', 'variants', 'option', 'size', 'color']),
+        bikeModel: pick(r, ['bikemodel', 'bike', 'model', 'compatibility', 'category']),
+        price: pick(r, ['price', 'sellingprice', 'rate', 'mvr']),
+        stock: pick(r, ['stock', 'qty', 'quantity', 'available', 'onhand']),
+        image: pick(r, ['image', 'imageurl', 'img', 'photo'])
+      }, idx));
+    }
+
+    /**
+     * Groups rows into product cards while deduplicating variant labels case-insensitively
+     * and ignoring broad category labels in ProductGroup.
+     */
+    function normalizeInventory(rawRows) {
+      const map = new Map();
+
+      rawRows.forEach((r, idx) => {
+        const cleanModels = normalizeBikeModels(r.bikeModel);
+        const primaryModelDisplay = cleanModels.join(' / ');
+        const rawPg = String(r.productGroup || '').trim();
+        const useExplicitGroup = rawPg !== '' && !BROAD_CATEGORY_GROUPS.has(rawPg.toLowerCase());
+        const groupKey = useExplicitGroup
+          ? `GRP:${rawPg.toUpperCase()}`
+          : `ITEM:${r.name.trim().toUpperCase()}::${primaryModelDisplay}`;
+
+        // Support pipe-delimited variants in a single cell (e.g., "Red:6|Gold:2|Black:0")
+        if (r.variant && r.variant.includes('|')) {
+          const seenPipe = new Map();
+          r.variant.split('|').forEach((part, vIdx) => {
+            const [labelRaw, stockRaw] = part.split(':');
+            const label = sanitizeVariantLabel(labelRaw) || `Option ${vIdx + 1}`;
+            const stock = stockRaw !== undefined
+              ? Math.max(0, parseInt(stockRaw.trim(), 10) || 0)
+              : Math.max(0, r.stock);
+            const key = label.toLowerCase();
+            if (seenPipe.has(key)) {
+              seenPipe.get(key).stock += stock;
+            } else {
+              seenPipe.set(key, {
+                sku: `${r.sku}-${label.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 6) || (vIdx + 1)}`,
+                label,
+                price: r.price,
+                stock,
+                image: r.image
+              });
+            }
+          });
+
+          map.set(groupKey, {
+            id: groupKey,
+            name: r.name,
+            bikeModel: primaryModelDisplay,
+            models: cleanModels,
+            image: r.image,
+            variants: Array.from(seenPipe.values())
+          });
+          return;
+        }
+
+        if (!map.has(groupKey)) {
+          map.set(groupKey, {
+            id: groupKey,
+            name: r.name,
+            bikeModel: primaryModelDisplay,
+            models: cleanModels,
+            image: r.image,
+            variants: []
+          });
+        }
+
+        const prod = map.get(groupKey);
+        if (!prod.image && r.image) prod.image = r.image;
+        cleanModels.forEach(m => {
+          if (!prod.models.includes(m)) prod.models.push(m);
+        });
+        prod.bikeModel = prod.models.join(' / ');
+
+        const cleanLabel = sanitizeVariantLabel(r.variant) || 'Standard';
+        const labelKey = cleanLabel.toLowerCase();
+        const existingVar = prod.variants.find(v => v.label.toLowerCase() === labelKey);
+
+        if (existingVar) {
+          existingVar.stock += Math.max(0, r.stock);
+          if (!existingVar.image && r.image) existingVar.image = r.image;
+        } else {
+          prod.variants.push({
+            sku: r.sku || `MM-${idx + 1}`,
+            label: cleanLabel,
+            price: r.price,
+            stock: Math.max(0, r.stock),
+            image: r.image || prod.image
+          });
+        }
+      });
+
+      // If a product has real named variants alongside a blank/"Standard" row, keep only real variants unless none exist
+      map.forEach(prod => {
+        if (prod.variants.length > 1) {
+          const named = prod.variants.filter(v => v.label.toLowerCase() !== 'standard');
+          if (named.length > 0) prod.variants = named;
+        }
+      });
+
+      return Array.from(map.values());
+    }
+
+    async function loadCatalog() {
+      // 1. Check for saved local admin draft first so daily edits persist across reloads
+      try {
+        const savedDraft = localStorage.getItem(CONFIG.localStorageKey);
+        if (savedDraft) {
+          const parsed = JSON.parse(savedDraft);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            state.hasLocalDraft = true;
+            applyCatalogData(parsed, 'Local Draft', false);
+            return;
+          }
+        }
+      } catch (_) {
+        // Ignore storage parse error and fall back to live CSV
+      }
+
+      if (CONFIG.csvUrl) {
+        try {
+          const res = await fetch(`${CONFIG.csvUrl}?v=${Date.now()}`, { cache: 'no-store' });
+          if (res.ok) {
+            const text = await res.text();
+            const rows = parseCSV(text);
+            if (rows.length > 0) {
+              applyCatalogData(rows, 'Live CSV', false);
+              return;
+            }
+          }
+        } catch (_) {
+          // Fallback to built-in inventory when no CSV is hosted yet
+        }
+      }
+
+      if (CONFIG.useBuiltInFallback) {
+        applyCatalogData(BUILTIN_INVENTORY, 'Live Catalog', false);
+      }
+    }
+
+    function persistLocalDraft() {
+      try {
+        localStorage.setItem(CONFIG.localStorageKey, JSON.stringify(state.rawRows));
+        state.hasLocalDraft = true;
+        document.getElementById('dataSourceLabel').textContent = 'Local Draft';
+        updateAdminUI();
+      } catch (err) {
+        showToast('Storage full: use image URLs instead of large photos');
+      }
+    }
+
+    function applyCatalogData(rawRows, sourceLabel, saveToLocal = false) {
+      state.rawRows = rawRows.map((r, i) => normalizeRawRow(r, i));
+      state.products = normalizeInventory(state.rawRows);
+      state.selectedVariants = {};
+      state.selectedBike = 'All';
+
+      state.products.forEach(p => {
+        const firstAvailable = p.variants.findIndex(v => v.stock > 0);
+        state.selectedVariants[p.id] = firstAvailable !== -1 ? firstAvailable : 0;
+      });
+
+      document.getElementById('dataSourceLabel').textContent = sourceLabel;
+      if (saveToLocal) {
+        persistLocalDraft();
+      } else {
+        updateAdminUI();
+      }
+      renderBikeFilters();
+      renderProducts();
+    }
+
+    /**
+     * =========================================================================
+     * 6. FORMATTING & RENDERING (SEYL LIGHT POS CARDS + INLINE STEPPERS)
+     * =========================================================================
+     */
+    function formatMVR(amount) {
+      const num = Number(amount || 0);
+      const formatted = num.toLocaleString('en-US', {
+        minimumFractionDigits: num % 1 === 0 ? 0 : 2,
+        maximumFractionDigits: 2
+      });
+      return `${CONFIG.currency} ${formatted}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderFallbackArt(label, large = false) {
+      return `
+        <div class="w-full h-full flex flex-col items-center justify-center bg-gradient-to-b from-slate-50 to-slate-100/80 text-slate-400 p-3 select-none">
+          <div class="${large ? 'w-14 h-14' : 'w-10 h-10'} rounded-2xl bg-white border border-slate-200/80 shadow-2xs flex items-center justify-center text-slate-400">
+            <svg class="${large ? 'w-7 h-7' : 'w-5 h-5'}" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="8" />
+              <circle cx="12" cy="12" r="2.5" />
+              <path stroke-linecap="round" d="M12 4v2.5M12 17.5V20M4 12h2.5M17.5 12H20" />
+            </svg>
+          </div>
+          <span class="mt-2 text-[9px] font-bold uppercase tracking-wider text-slate-400 truncate max-w-full">${escapeHtml(label)}</span>
+        </div>
+      `;
+    }
+
+    function renderBikeFilters() {
+      const container = document.getElementById('bikeFilterContainer');
+      const seenUpper = new Set(['ALL']);
+      const models = ['All'];
+
+      state.products.forEach(p => {
+        const list = Array.isArray(p.models) && p.models.length > 0 ? p.models : normalizeBikeModels(p.bikeModel);
+        list.forEach(m => {
+          const upper = m.toUpperCase();
+          if (!seenUpper.has(upper)) {
+            seenUpper.add(upper);
+            models.push(upper);
+          }
+        });
+      });
+
+      container.innerHTML = models.map(model => {
+        const active = state.selectedBike.toUpperCase() === model.toUpperCase();
+        return `
+          <button
+            type="button"
+            data-bike="${escapeHtml(model)}"
+            class="tactile bike-chip shrink-0 px-3.5 py-1.5 rounded-full border text-[11px] font-bold ${
+              active
+                ? 'bg-[#0066FF] text-white border-[#0066FF] shadow-xs shadow-blue-600/20'
+                : 'bg-white text-slate-600 border-[#E2E8F0] hover:bg-slate-50'
+            }"
+          >
+            ${escapeHtml(model)}
+          </button>
+        `;
+      }).join('');
+
+      container.querySelectorAll('.bike-chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedBike = btn.getAttribute('data-bike');
+          renderBikeFilters();
+          renderProducts();
+        });
+      });
+    }
+
+    function getFilteredProducts() {
+      const q = state.searchQuery.trim().toLowerCase();
+      const selectedModelUpper = state.selectedBike.toUpperCase();
+
+      return state.products.filter(prod => {
+        if (selectedModelUpper !== 'ALL') {
+          const prodModels = Array.isArray(prod.models)
+            ? prod.models.map(m => m.toUpperCase())
+            : normalizeBikeModels(prod.bikeModel);
+          if (!prodModels.includes(selectedModelUpper)) {
+            return false;
+          }
+        }
+        if (state.inStockOnly && !prod.variants.some(v => v.stock > 0)) {
+          return false;
+        }
+        if (q) {
+          return (
+            prod.name.toLowerCase().includes(q) ||
+            prod.bikeModel.toLowerCase().includes(q) ||
+            prod.variants.some(v => v.sku.toLowerCase().includes(q) || v.label.toLowerCase().includes(q))
+          );
+        }
+        return true;
+      });
+    }
+
+    function getCartItemForVariant(prodId, sku) {
+      return state.cart.find(c => c.key === `${prodId}::${sku}`);
+    }
+
+    function renderProducts() {
+      const grid = document.getElementById('productGrid');
+      const empty = document.getElementById('emptyState');
+      const counter = document.getElementById('resultsCounter');
+      const resetBtn = document.getElementById('resetFiltersBtn');
+
+      const list = getFilteredProducts();
+      const filtered = state.searchQuery !== '' || state.selectedBike.toUpperCase() !== 'ALL' || state.inStockOnly;
+      resetBtn.classList.toggle('hidden', !filtered);
+      counter.textContent = `${list.length} ${list.length === 1 ? 'part' : 'parts'}${state.selectedBike.toUpperCase() !== 'ALL' ? ` • ${state.selectedBike}` : ''}`;
+
+      if (list.length === 0) {
+        grid.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+
+      empty.classList.add('hidden');
+
+      grid.innerHTML = list.map(prod => {
+        const vIdx = state.selectedVariants[prod.id] || 0;
+        const activeVar = prod.variants[vIdx] || prod.variants[0];
+        const soldOut = activeVar.stock <= 0;
+        const lowStock = !soldOut && activeVar.stock <= CONFIG.lowStockThreshold;
+        const displayVariants = prod.variants.filter(v => v.label.toLowerCase() !== 'standard');
+        const showVariants = displayVariants.length > 0;
+        const cartEntry = getCartItemForVariant(prod.id, activeVar.sku);
+
+        const stockPill = soldOut
+          ? `<span class="px-2 py-0.5 rounded-full text-[9px] font-extrabold bg-slate-100 text-slate-500 border border-slate-200/80">Out of Stock</span>`
+          : lowStock
+            ? `<span class="px-2 py-0.5 rounded-full text-[9px] font-extrabold bg-amber-50 text-amber-700 border border-amber-200">${activeVar.stock} left</span>`
+            : `<span class="px-2 py-0.5 rounded-full text-[9px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">${activeVar.stock} in stock</span>`;
+
+        const imgSrc = activeVar.image || prod.image;
+        const mediaBlock = imgSrc
+          ? `<img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(prod.name)}" loading="lazy" class="w-full h-full object-cover ${soldOut ? 'opacity-45 grayscale' : ''}" onerror="this.parentElement.innerHTML=renderFallbackArt('${escapeHtml(prod.bikeModel)}')" />`
+          : renderFallbackArt(prod.bikeModel);
+
+        const variantPills = showVariants
+          ? `
+            <div class="flex flex-wrap gap-1 mt-2">
+              ${prod.variants.map((v, idx) => {
+                if (v.label.toLowerCase() === 'standard') return '';
+                const selected = idx === vIdx;
+                const vSoldOut = v.stock <= 0;
+                let cls = selected
+                  ? 'bg-[#0066FF] text-white border-[#0066FF]'
+                  : 'bg-[#F8FAFC] text-slate-600 border-[#E2E8F0] hover:bg-slate-100';
+                if (vSoldOut && !selected) {
+                  cls = 'bg-slate-50 text-slate-400 border-slate-200/70 line-through';
+                }
+                return `
+                  <button
+                    type="button"
+                    data-prod-id="${escapeHtml(prod.id)}"
+                    data-var-idx="${idx}"
+                    class="tactile variant-pill px-2 py-0.5 rounded-full border text-[10px] font-bold ${cls}"
+                  >
+                    ${escapeHtml(v.label)}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          `
+          : '';
+
+        const cartControl = soldOut
+          ? `<button type="button" disabled class="col-span-2 py-2 px-1.5 rounded-full border border-slate-200 bg-slate-50 text-slate-400 text-[11px] font-bold cursor-not-allowed">+ Cart</button>`
+          : cartEntry
+            ? `
+              <div class="col-span-2 flex items-center justify-between rounded-full bg-[#EFF6FF] border border-blue-200 px-1 py-0.5">
+                <button type="button" data-step-key="${escapeHtml(cartEntry.key)}" data-step-delta="-1" class="tactile card-step-btn w-6 h-6 rounded-full bg-white text-[#0066FF] font-extrabold text-xs shadow-2xs flex items-center justify-center">−</button>
+                <span class="text-[11px] font-extrabold font-mono text-[#0066FF]">${cartEntry.qty}</span>
+                <button type="button" data-step-key="${escapeHtml(cartEntry.key)}" data-step-delta="1" class="tactile card-step-btn w-6 h-6 rounded-full bg-[#0066FF] text-white font-extrabold text-xs shadow-2xs flex items-center justify-center">+</button>
+              </div>
+            `
+            : `
+              <button
+                type="button"
+                data-add-prod="${escapeHtml(prod.id)}"
+                aria-label="Add to cart"
+                class="tactile add-cart-btn col-span-2 py-2 px-1.5 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-slate-100 text-slate-800 text-[11px] font-extrabold"
+              >
+                + Cart
+              </button>
+            `;
+
+        return `
+          <article class="flex flex-col justify-between rounded-2xl bg-white border border-[#E2E8F0] shadow-seyls-card overflow-hidden">
+            <div>
+              <div data-inspect-prod="${escapeHtml(prod.id)}" class="inspect-trigger cursor-pointer relative aspect-[4/3] bg-slate-50 border-b border-slate-100 overflow-hidden">
+                ${mediaBlock}
+                <div class="absolute top-2 left-2 max-w-[82%]">
+                  <span class="block truncate px-2 py-0.5 rounded-full text-[9px] font-bold bg-white/95 text-slate-700 border border-slate-200/80 shadow-2xs backdrop-blur-xs">
+                    ${escapeHtml(prod.bikeModel)}
+                  </span>
+                </div>
+                <div class="absolute bottom-2 left-2">
+                  ${stockPill}
+                </div>
+                ${
+                  state.isAdmin
+                    ? `<button
+                        type="button"
+                        data-admin-edit-prod="${escapeHtml(prod.id)}"
+                        class="tactile admin-edit-card-btn absolute top-2 right-2 px-2.5 py-1 rounded-full bg-slate-900/90 hover:bg-slate-900 text-amber-300 border border-slate-700 text-[10px] font-extrabold shadow-sm backdrop-blur-xs"
+                      >
+                        ✎ Edit
+                      </button>`
+                    : ''
+                }
+              </div>
+
+              <div class="p-2.5">
+                <p class="text-[9px] font-mono font-semibold text-slate-400 truncate">${escapeHtml(activeVar.sku)}</p>
+                <h3 data-inspect-prod="${escapeHtml(prod.id)}" class="inspect-trigger cursor-pointer text-xs font-extrabold text-slate-900 leading-snug line-clamp-2 mt-0.5 hover:text-[#0066FF] transition-colors">
+                  ${escapeHtml(prod.name)}
+                </h3>
+                ${variantPills}
+              </div>
+            </div>
+
+            <div class="px-2.5 pb-2.5 pt-1">
+              <div class="flex items-center justify-between gap-1 mb-2">
+                <div class="text-sm font-extrabold font-mono text-slate-900">${formatMVR(activeVar.price)}</div>
+                ${
+                  state.isAdmin
+                    ? `<div class="inline-flex items-center gap-1 bg-slate-100 border border-slate-200 rounded-full px-1 py-0.5">
+                        <button type="button" data-admin-stock-sku="${escapeHtml(activeVar.sku)}" data-admin-stock-delta="-1" class="tactile admin-stock-btn w-5 h-5 rounded-full bg-white text-slate-700 font-extrabold text-[11px] flex items-center justify-center shadow-2xs">−</button>
+                        <button type="button" data-admin-edit-sku="${escapeHtml(activeVar.sku)}" title="Tap to type exact stock" class="tactile admin-direct-sku-btn text-[10px] font-mono font-extrabold text-[#0066FF] underline px-1">${activeVar.stock}</button>
+                        <button type="button" data-admin-stock-sku="${escapeHtml(activeVar.sku)}" data-admin-stock-delta="1" class="tactile admin-stock-btn w-5 h-5 rounded-full bg-slate-900 text-white font-extrabold text-[11px] flex items-center justify-center shadow-2xs">+</button>
+                      </div>`
+                    : ''
+                }
+              </div>
+              <div class="grid grid-cols-5 gap-1.5 items-center">
+                <button
+                  type="button"
+                  data-buy-prod="${escapeHtml(prod.id)}"
+                  ${soldOut ? 'disabled' : ''}
+                  class="tactile buy-now-btn col-span-3 py-2 px-1.5 rounded-full text-[11px] font-extrabold ${
+                    soldOut
+                      ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                      : 'bg-[#0066FF] hover:bg-[#0052CC] text-white shadow-2xs shadow-blue-600/20'
+                  }"
+                >
+                  ${soldOut ? 'Out' : 'Buy Now'}
+                </button>
+                ${cartControl}
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('.variant-pill').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          state.selectedVariants[btn.getAttribute('data-prod-id')] = parseInt(btn.getAttribute('data-var-idx'), 10);
+          renderProducts();
+        });
+      });
+
+      grid.querySelectorAll('.add-cart-btn').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          addToCart(btn.getAttribute('data-add-prod'));
+        });
+      });
+
+      grid.querySelectorAll('.card-step-btn').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          updateCartQty(btn.getAttribute('data-step-key'), parseInt(btn.getAttribute('data-step-delta'), 10));
+        });
+      });
+
+      grid.querySelectorAll('.buy-now-btn').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          triggerInstantBuy(btn.getAttribute('data-buy-prod'));
+        });
+      });
+
+      grid.querySelectorAll('.inspect-trigger').forEach(el => {
+        el.addEventListener('click', () => {
+          openProductDetail(el.getAttribute('data-inspect-prod'));
+        });
+      });
+
+      grid.querySelectorAll('.admin-edit-card-btn').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          const prod = state.products.find(p => p.id === btn.getAttribute('data-admin-edit-prod'));
+          if (!prod) return;
+          const vIdx = state.selectedVariants[prod.id] || 0;
+          const activeVar = prod.variants[vIdx] || prod.variants[0];
+          openItemEditor(activeVar.sku, prod.id);
+        });
+      });
+
+      grid.querySelectorAll('.admin-direct-sku-btn').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          openItemEditor(btn.getAttribute('data-admin-edit-sku'));
+        });
+      });
+
+      grid.querySelectorAll('.admin-stock-btn').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          adjustAdminSkuStock(
+            btn.getAttribute('data-admin-stock-sku'),
+            parseInt(btn.getAttribute('data-admin-stock-delta'), 10)
+          );
+        });
+      });
+    }
+
+    /**
+     * =========================================================================
+     * 7. PRODUCT QUICK-DETAIL BOTTOM SHEET
+     * =========================================================================
+     */
+    function openProductDetail(prodId) {
+      state.detailProductId = prodId;
+      renderDetailSheet();
+      toggleSheet('detailSheet', true);
+    }
+
+    function renderDetailSheet() {
+      const prod = state.products.find(p => p.id === state.detailProductId);
+      if (!prod) return;
+
+      const vIdx = state.selectedVariants[prod.id] || 0;
+      const activeVar = prod.variants[vIdx] || prod.variants[0];
+      const soldOut = activeVar.stock <= 0;
+      const displayVariants = prod.variants.filter(v => v.label.toLowerCase() !== 'standard');
+      const showVariants = displayVariants.length > 0;
+
+      document.getElementById('detailBikeBadge').textContent = prod.bikeModel;
+
+      const imgSrc = activeVar.image || prod.image;
+      const mediaHtml = imgSrc
+        ? `<img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(prod.name)}" class="w-full h-full object-cover" onerror="this.parentElement.innerHTML=renderFallbackArt('${escapeHtml(prod.bikeModel)}', true)" />`
+        : renderFallbackArt(prod.bikeModel, true);
+
+      const stockBadge = soldOut
+        ? `<span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-slate-100 text-slate-500 border border-slate-200">Out of Stock</span>`
+        : `<span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">${activeVar.stock} units available</span>`;
+
+      document.getElementById('detailBody').innerHTML = `
+        <div class="aspect-[16/10] rounded-2xl bg-slate-50 border border-[#E2E8F0] overflow-hidden">
+          ${mediaHtml}
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-mono font-semibold text-slate-400">SKU: ${escapeHtml(activeVar.sku)}</span>
+            ${stockBadge}
+          </div>
+          <h3 class="text-lg font-extrabold text-slate-900 mt-1 leading-snug">${escapeHtml(prod.name)}</h3>
+          <p class="text-xl font-extrabold font-mono text-[#0066FF] mt-1">${formatMVR(activeVar.price)}</p>
+        </div>
+
+        ${
+          showVariants
+            ? `
+          <div>
+            <p class="text-xs font-extrabold text-slate-700 mb-2">Select Variant / Option:</p>
+            <div class="flex flex-wrap gap-2">
+              ${prod.variants.map((v, idx) => {
+                if (v.label.toLowerCase() === 'standard') return '';
+                const selected = idx === vIdx;
+                const vOut = v.stock <= 0;
+                return `
+                  <button
+                    type="button"
+                    data-detail-var="${idx}"
+                    class="tactile detail-var-btn px-3.5 py-2 rounded-full border text-xs font-bold ${
+                      selected
+                        ? 'bg-[#0066FF] text-white border-[#0066FF] shadow-xs'
+                        : vOut
+                          ? 'bg-slate-50 text-slate-400 border-slate-200 line-through'
+                          : 'bg-white text-slate-700 border-[#E2E8F0] hover:bg-slate-50'
+                    }"
+                  >
+                    ${escapeHtml(v.label)} (${v.stock})
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `
+            : ''
+        }
+      `;
+
+      document.getElementById('detailFooter').innerHTML = `
+        <div class="space-y-2">
+          ${
+            state.isAdmin
+              ? `<button
+                  type="button"
+                  id="detailAdminEditBtn"
+                  class="tactile w-full py-2.5 px-4 rounded-full bg-slate-900 hover:bg-slate-800 text-amber-300 text-xs font-extrabold flex items-center justify-center gap-1.5"
+                >
+                  <span>✎ Edit SKU (${escapeHtml(activeVar.sku)}) / Photo / Stock</span>
+                </button>`
+              : ''
+          }
+          <div class="grid grid-cols-5 gap-2">
+            <button
+              type="button"
+              id="detailAddCartBtn"
+              ${soldOut ? 'disabled' : ''}
+              class="tactile col-span-2 py-3.5 px-3 rounded-full border border-[#E2E8F0] bg-white hover:bg-slate-50 text-slate-900 text-xs font-extrabold disabled:opacity-40"
+            >
+              + Add to Cart
+            </button>
+            <button
+              type="button"
+              id="detailBuyNowBtn"
+              ${soldOut ? 'disabled' : ''}
+              class="tactile col-span-3 py-3.5 px-4 rounded-full bg-[#0066FF] hover:bg-[#0052CC] text-white text-xs font-extrabold shadow-md shadow-blue-600/20 disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none"
+            >
+              ${soldOut ? 'Out of Stock' : `Buy Now • ${formatMVR(activeVar.price)}`}
+            </button>
+          </div>
+        </div>
+      `;
+
+      const detailEditBtn = document.getElementById('detailAdminEditBtn');
+      if (detailEditBtn) {
+        detailEditBtn.addEventListener('click', () => {
+          toggleSheet('detailSheet', false);
+          openItemEditor(activeVar.sku, prod.id);
+        });
+      }
+
+      document.querySelectorAll('.detail-var-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedVariants[prod.id] = parseInt(btn.getAttribute('data-detail-var'), 10);
+          renderDetailSheet();
+          renderProducts();
+        });
+      });
+
+      document.getElementById('detailAddCartBtn').addEventListener('click', () => {
+        addToCart(prod.id);
+        toggleSheet('detailSheet', false);
+      });
+
+      document.getElementById('detailBuyNowBtn').addEventListener('click', () => {
+        toggleSheet('detailSheet', false);
+        triggerInstantBuy(prod.id);
+      });
+    }
+
+    /**
+     * =========================================================================
+     * 8. CART & ACCOUNT TRANSFER / VIBER / WHATSAPP CHECKOUT
+     * =========================================================================
+     */
+    function getActiveItem(prodId) {
+      const prod = state.products.find(p => p.id === prodId);
+      if (!prod) return null;
+      const vIdx = state.selectedVariants[prodId] || 0;
+      const variant = prod.variants[vIdx] || prod.variants[0];
+      if (!variant || variant.stock <= 0) return null;
+
+      return {
+        key: `${prod.id}::${variant.sku}`,
+        productId: prod.id,
+        sku: variant.sku,
+        name: prod.name,
+        variantName: variant.label,
+        price: variant.price,
+        qty: 1,
+        maxStock: variant.stock
+      };
+    }
+
+    function addToCart(prodId) {
+      const item = getActiveItem(prodId);
+      if (!item) return;
+
+      const existing = state.cart.find(c => c.key === item.key);
+      if (existing) {
+        if (existing.qty < existing.maxStock) {
+          existing.qty += 1;
+          showToast(`Updated (${existing.qty}) • ${item.variantName}`);
+        } else {
+          showToast(`Max stock (${existing.maxStock}) reached`);
+          return;
+        }
+      } else {
+        state.cart.push(item);
+        showToast(`Added ${item.variantName} to cart`);
+      }
+      updateCartUI();
+      renderProducts();
+    }
+
+    function updateCartQty(key, delta) {
+      const idx = state.cart.findIndex(c => c.key === key);
+      if (idx === -1) return;
+      const item = state.cart[idx];
+      const next = item.qty + delta;
+      if (next <= 0) {
+        state.cart.splice(idx, 1);
+      } else if (next <= item.maxStock) {
+        item.qty = next;
+      } else {
+        showToast(`Only ${item.maxStock} available`);
+      }
+      updateCartUI();
+      renderProducts();
+    }
+
+    function updateCartUI() {
+      const count = state.cart.reduce((s, i) => s + i.qty, 0);
+      const total = state.cart.reduce((s, i) => s + i.price * i.qty, 0);
+
+      document.getElementById('headerCartCount').textContent = count;
+      document.getElementById('floatingCartCount').textContent = count;
+      document.getElementById('floatingCartTotal').textContent = formatMVR(total);
+
+      const bar = document.getElementById('floatingCartBar');
+      if (count > 0) {
+        bar.classList.remove('translate-y-24', 'opacity-0', 'pointer-events-none');
+      } else {
+        bar.classList.add('translate-y-24', 'opacity-0', 'pointer-events-none');
+      }
+
+      document.getElementById('cartItemSummary').textContent = `${count} ${count === 1 ? 'item' : 'items'}`;
+      document.getElementById('cartSubtotalText').textContent = formatMVR(total);
+
+      const container = document.getElementById('cartItemsContainer');
+      const footer = document.getElementById('cartFooter');
+
+      if (state.cart.length === 0) {
+        footer.classList.add('hidden');
+        container.innerHTML = `
+          <div class="py-12 text-center">
+            <p class="text-sm font-extrabold text-slate-800">Your cart is empty</p>
+            <p class="text-xs text-slate-500 mt-1">Tap "+ Cart" on any part to build an order.</p>
+          </div>
+        `;
+        return;
+      }
+
+      footer.classList.remove('hidden');
+      container.innerHTML = state.cart.map(item => `
+        <div class="py-3.5 flex items-center justify-between gap-3">
+          <div class="min-w-0 flex-1">
+            <p class="text-xs font-extrabold text-slate-900 truncate">${escapeHtml(item.name)}</p>
+            <p class="text-[10px] font-medium text-slate-500 mt-0.5">${escapeHtml(item.variantName)} • <span class="font-mono">${escapeHtml(item.sku)}</span></p>
+            <p class="text-xs font-extrabold font-mono text-[#0066FF] mt-1">${formatMVR(item.price * item.qty)}</p>
+          </div>
+          <div class="flex items-center gap-2 bg-[#F4F6F9] border border-[#E2E8F0] rounded-full p-1">
+            <button type="button" data-qty-key="${escapeHtml(item.key)}" data-qty-delta="-1" class="tactile qty-btn w-7 h-7 rounded-full bg-white text-slate-800 font-extrabold text-sm shadow-2xs flex items-center justify-center">−</button>
+            <span class="w-5 text-center text-xs font-extrabold font-mono text-slate-900">${item.qty}</span>
+            <button type="button" data-qty-key="${escapeHtml(item.key)}" data-qty-delta="1" class="tactile qty-btn w-7 h-7 rounded-full bg-[#0066FF] text-white font-extrabold text-sm shadow-2xs flex items-center justify-center">+</button>
+          </div>
+        </div>
+      `).join('');
+
+      container.querySelectorAll('.qty-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          updateCartQty(btn.getAttribute('data-qty-key'), parseInt(btn.getAttribute('data-qty-delta'), 10));
+        });
+      });
+    }
+
+    function triggerInstantBuy(prodId) {
+      const item = getActiveItem(prodId);
+      if (!item) return;
+      state.checkoutMode = 'instant';
+      state.instantItem = item;
+      openCheckoutModal();
+    }
+
+    function openCheckoutModal() {
+      const items = state.checkoutMode === 'instant' && state.instantItem ? [state.instantItem] : state.cart;
+      if (!items || items.length === 0) return;
+
+      const refNum = Math.floor(1000 + Math.random() * 9000);
+      state.currentOrderRef = `MM-${refNum}`;
+      const totalAmount = items.reduce((s, i) => s + i.price * i.qty, 0);
+      const formattedTotal = formatMVR(totalAmount);
+      const timestamp = new Date().toLocaleString('en-GB', { hour12: true });
+
+      document.getElementById('checkoutTotalAmount').textContent = formattedTotal;
+      document.getElementById('orderRefBadge').textContent = `#${state.currentOrderRef}`;
+
+      const bankList = document.getElementById('bankAccountsList');
+      bankList.innerHTML = CONFIG.bankAccounts.map(acc => `
+        <div class="p-3 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full ${acc.accentClass || 'bg-[#0066FF]'}"></span>
+              <span class="text-[11px] font-bold text-slate-500">${escapeHtml(acc.bank)}</span>
+            </div>
+            <p class="text-sm font-mono font-extrabold text-slate-900 tracking-tight mt-0.5 select-all">${escapeHtml(acc.accountNumber)}</p>
+            <p class="text-[10px] font-bold text-slate-500 truncate">${escapeHtml(acc.accountName)}</p>
+          </div>
+          <button type="button" data-copy-acc="${escapeHtml(acc.accountNumber)}" class="tactile copy-acc-btn shrink-0 px-3.5 py-1.5 rounded-full bg-white hover:bg-slate-100 border border-[#E2E8F0] text-slate-900 text-[11px] font-extrabold shadow-2xs">
+            Copy
+          </button>
+        </div>
+      `).join('');
+
+      bankList.querySelectorAll('.copy-acc-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          copyToClipboard(btn.getAttribute('data-copy-acc'), 'Account number copied');
+        });
+      });
+
+      const orderLines = [
+        `*${CONFIG.storeName.toUpperCase()} ORDER #${state.currentOrderRef}*`,
+        `Time: ${timestamp}`,
+        `----------------------`,
+        ...items.map(i => `• ${i.qty}x ${i.name} (${i.variantName}) [${i.sku}] — ${formatMVR(i.price * i.qty)}`),
+        `----------------------`,
+        `*Total: ${formattedTotal}*`,
+        `Transfer slip attached.`
+      ];
+      const orderText = orderLines.join('\n');
+      document.getElementById('orderSummaryPreview').textContent = orderText;
+
+      const cleanViber = CONFIG.viberNumber.replace(/[^0-9]/g, '');
+      const cleanWa = CONFIG.whatsappNumber.replace(/[^0-9]/g, '');
+      document.getElementById('viberSendLink').href = `viber://chat?number=%2B${cleanViber}`;
+      document.getElementById('whatsappSendLink').href = `https://wa.me/${cleanWa}?text=${encodeURIComponent(orderText)}`;
+
+      const copyOrderBtn = document.getElementById('copyOrderBtn');
+      const copyOrderLabel = document.getElementById('copyOrderBtnLabel');
+      copyOrderLabel.textContent = 'Copy Order';
+
+      copyOrderBtn.onclick = () => {
+        copyToClipboard(orderText, 'Order copied! Paste & attach slip');
+        copyOrderLabel.textContent = 'Copied! Send Slip Below ↓';
+        setTimeout(() => {
+          copyOrderLabel.textContent = 'Copy Order';
+        }, 2800);
+      };
+
+      document.getElementById('copyAmountBtn').onclick = () => {
+        copyToClipboard(String(totalAmount), `Copied ${formattedTotal}`);
+      };
+
+      toggleSheet('cartSheet', false);
+      toggleSheet('checkoutSheet', true);
+    }
+
+    /**
+     * =========================================================================
+     * 9. SHEETS, CLIPBOARD, TOAST & CSV DOWNLOADER
+     * =========================================================================
+     */
+    function toggleSheet(id, open) {
+      const sheet = document.getElementById(id);
+      if (!sheet) return;
+      if (open) {
+        sheet.classList.remove('sheet-hidden');
+        sheet.setAttribute('aria-hidden', 'false');
+      } else {
+        sheet.classList.add('sheet-hidden');
+        sheet.setAttribute('aria-hidden', 'true');
+      }
+    }
+
+    function copyToClipboard(text, msg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      ta.setSelectionRange(0, 99999);
+      try {
+        document.execCommand('copy');
+        showToast(msg || 'Copied');
+      } catch (_) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast(msg || 'Copied'));
+        }
+      } finally {
+        document.body.removeChild(ta);
+      }
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMessage').textContent = msg;
+      toast.classList.remove('opacity-0', '-translate-y-2');
+      toast.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('opacity-0', '-translate-y-2');
+        toast.classList.remove('opacity-100', 'translate-y-0');
+      }, 2100);
+    }
+
+    function downloadSampleCSV() {
+      const header = 'SKU,ProductGroup,Name,Variant,BikeModel,Price,Stock,Image\n';
+      const body = BUILTIN_INVENTORY.map(i =>
+        [i.sku, i.productGroup, `"${i.name.replace(/"/g, '""')}"`, `"${i.variant.replace(/"/g, '""')}"`, `"${i.bikeModel}"`, i.price, i.stock, i.image].join(',')
+      ).join('\n');
+      const blob = new Blob([header + body], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'inventory.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    /**
+     * =========================================================================
+     * 9B. ADMIN PORTAL: AUTH, INLINE ITEM/IMAGE EDITOR, SAFE SHIPMENT MERGE & CSV EXPORT
+     * =========================================================================
+     */
+    function updateAdminUI() {
+      const toolbar = document.getElementById('adminToolbar');
+      const lockClosed = document.getElementById('adminLockIconClosed');
+      const lockOpen = document.getElementById('adminLockIconOpen');
+      const headerBtn = document.getElementById('adminHeaderBtn');
+      const footerLabel = document.getElementById('footerAdminLabel');
+      const draftStatus = document.getElementById('adminDraftStatus');
+      const undoBtn = document.getElementById('undoMergeBannerBtn');
+
+      if (state.isAdmin) {
+        toolbar.classList.remove('hidden');
+        lockClosed.classList.add('hidden');
+        lockOpen.classList.remove('hidden');
+        headerBtn.classList.add('bg-slate-900', 'border-slate-800');
+        headerBtn.classList.remove('bg-white', 'border-[#E2E8F0]');
+        footerLabel.textContent = 'Admin Unlocked (Active)';
+      } else {
+        toolbar.classList.add('hidden');
+        lockClosed.classList.remove('hidden');
+        lockOpen.classList.add('hidden');
+        headerBtn.classList.remove('bg-slate-900', 'border-slate-800');
+        headerBtn.classList.add('bg-white', 'border-[#E2E8F0]');
+        footerLabel.textContent = 'Admin Portal';
+      }
+
+      if (draftStatus) {
+        draftStatus.textContent = state.hasLocalDraft
+          ? `${state.rawRows.length} SKUs saved in local browser draft`
+          : `Viewing live catalog (${state.rawRows.length} SKUs)`;
+      }
+
+      if (undoBtn) {
+        undoBtn.classList.toggle('hidden', !state.lastMergeSnapshot);
+      }
+    }
+
+    function adjustAdminSkuStock(sku, delta) {
+      const targetSku = String(sku || '').trim().toLowerCase();
+      const idx = state.rawRows.findIndex(r => String(r.sku || '').trim().toLowerCase() === targetSku);
+      if (idx === -1) {
+        showToast('Could not locate SKU row — try ✎ Edit');
+        return;
+      }
+      state.rawRows[idx].stock = Math.max(0, (Number(state.rawRows[idx].stock) || 0) + delta);
+      state.products = normalizeInventory(state.rawRows);
+      persistLocalDraft();
+      renderProducts();
+    }
+
+    function setEditorImagePreview(src) {
+      const box = document.getElementById('editImagePreviewBox');
+      const clearBtn = document.getElementById('clearItemImageBtn');
+      if (src) {
+        box.innerHTML = `<img src="${escapeHtml(src)}" alt="Preview" class="w-full h-full object-cover" onerror="this.parentElement.innerHTML='Invalid'" />`;
+        clearBtn.classList.remove('hidden');
+      } else {
+        box.textContent = 'No Img';
+        clearBtn.classList.add('hidden');
+      }
+    }
+
+    function compressImageFileToDataUrl(file, maxDim = 640, quality = 0.8) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = ev => {
+          const img = new Image();
+          img.onload = () => {
+            let { width, height } = img;
+            if (width > maxDim || height > maxDim) {
+              if (width > height) {
+                height = Math.round((height * maxDim) / width);
+                width = maxDim;
+              } else {
+                width = Math.round((width * maxDim) / height);
+                height = maxDim;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            const dataUrl = canvas.toDataURL('image/webp', quality);
+            resolve(dataUrl.startsWith('data:image/webp') ? dataUrl : canvas.toDataURL('image/jpeg', quality));
+          };
+          img.onerror = reject;
+          img.src = ev.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function findRawRowForEdit(sku, prodId = null) {
+      const normSku = String(sku || '').trim().toLowerCase();
+      if (normSku) {
+        const byExactSku = state.rawRows.find(r => String(r.sku || '').trim().toLowerCase() === normSku);
+        if (byExactSku) return byExactSku;
+
+        // Handle pipe-delimited variant SKUs like "10001-RED" -> base SKU "10001"
+        const baseSku = normSku.replace(/-[^-]+$/, '');
+        if (baseSku && baseSku !== normSku) {
+          const byBaseSku = state.rawRows.find(r => String(r.sku || '').trim().toLowerCase() === baseSku);
+          if (byBaseSku) return byBaseSku;
+        }
+      }
+
+      if (prodId) {
+        const prod = state.products.find(p => p.id === prodId);
+        if (prod) {
+          const byName = state.rawRows.find(
+            r => String(r.name || '').trim().toUpperCase() === prod.name.trim().toUpperCase()
+          );
+          if (byName) return byName;
+        }
+      }
+      return null;
+    }
+
+    function openItemEditor(sku = null, prodId = null, prefillTemplate = null) {
+      const existing = sku || prodId ? findRawRowForEdit(sku, prodId) : null;
+      const isEdit = Boolean(existing);
+      const source = existing || prefillTemplate || null;
+
+      document.getElementById('itemEditorModeBadge').textContent = isEdit
+        ? `Editing SKU ${existing.sku}`
+        : prefillTemplate
+          ? 'New Variant in Group'
+          : 'New Catalog Entry';
+      document.getElementById('itemEditorTitle').textContent = isEdit ? 'Edit Item, Stock & Photo' : 'Add New Part';
+      document.getElementById('editOriginalSku').value = isEdit ? existing.sku : '';
+      document.getElementById('editSkuInput').value = isEdit ? existing.sku : '';
+      document.getElementById('editNameInput').value = source ? source.name : '';
+      document.getElementById('editVariantInput').value = isEdit ? existing.variant : '';
+      document.getElementById('editBikeModelInput').value = source ? source.bikeModel : 'UNIVERSAL';
+      document.getElementById('editProductGroupInput').value = source ? source.productGroup : '';
+      document.getElementById('editPriceInput').value = source ? source.price : '';
+      document.getElementById('editStockInput').value = isEdit ? existing.stock : 1;
+      document.getElementById('editImageUrlInput').value = source ? source.image : '';
+      document.getElementById('deleteItemZone').classList.toggle('hidden', !isEdit);
+
+      // Populate sibling variants switcher if this product group has multiple SKUs
+      const siblingZone = document.getElementById('editSiblingVariantsZone');
+      const siblingList = document.getElementById('editSiblingVariantsList');
+      const applyAllWrap = document.getElementById('applyImageAllVariantsWrap');
+      const groupKey = source && source.productGroup ? source.productGroup.trim().toUpperCase() : '';
+      const siblings = groupKey
+        ? state.rawRows.filter(r => String(r.productGroup || '').trim().toUpperCase() === groupKey)
+        : [];
+
+      if (source && (siblings.length > 0 || isEdit)) {
+        siblingZone.classList.remove('hidden');
+        applyAllWrap.classList.toggle('hidden', siblings.length <= 1);
+        siblingList.innerHTML = siblings.map(sib => {
+          const isCurrent = isEdit && sib.sku.toLowerCase() === existing.sku.toLowerCase();
+          const label = sib.variant || 'Standard';
+          return `
+            <button
+              type="button"
+              data-switch-sku="${escapeHtml(sib.sku)}"
+              class="tactile sibling-var-btn px-2.5 py-1 rounded-full text-[11px] font-bold border ${
+                isCurrent
+                  ? 'bg-[#0066FF] text-white border-[#0066FF]'
+                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+              }"
+            >
+              ${escapeHtml(label)} (${sib.stock})
+            </button>
+          `;
+        }).join('');
+
+        siblingList.querySelectorAll('.sibling-var-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            openItemEditor(btn.getAttribute('data-switch-sku'));
+          });
+        });
+
+        document.getElementById('addVariantToGroupBtn').onclick = () => {
+          openItemEditor(null, null, {
+            name: source.name,
+            bikeModel: source.bikeModel,
+            productGroup: source.productGroup || suggestProductGroup(source.name, source.bikeModel),
+            price: source.price,
+            image: document.getElementById('editImageUrlInput').value.trim() || source.image
+          });
+        };
+      } else {
+        siblingZone.classList.add('hidden');
+        applyAllWrap.classList.add('hidden');
+      }
+
+      setEditorImagePreview(source ? source.image : '');
+      toggleSheet('itemEditorSheet', true);
+    }
+
+    function saveItemFromEditor(e) {
+      e.preventDefault();
+      const origSku = document.getElementById('editOriginalSku').value.trim();
+      const sku = document.getElementById('editSkuInput').value.trim();
+      const name = document.getElementById('editNameInput').value.trim();
+      const variant = sanitizeVariantLabel(document.getElementById('editVariantInput').value);
+      const bikeModel = normalizeBikeModels(document.getElementById('editBikeModelInput').value).join(' / ');
+      const rawPg = document.getElementById('editProductGroupInput').value.trim();
+      const productGroup = rawPg || suggestProductGroup(name, bikeModel);
+      const parsedPrice = parseFloat(String(document.getElementById('editPriceInput').value || '0').replace(/[^0-9.]/g, '')) || 0;
+      const price = Number.isInteger(parsedPrice) ? parsedPrice : parseFloat(parsedPrice.toFixed(2));
+      const stock = Math.max(0, parseInt(document.getElementById('editStockInput').value || '0', 10) || 0);
+      const image = document.getElementById('editImageUrlInput').value.trim();
+      const applyImageToAll = document.getElementById('applyImageAllVariantsCheck').checked;
+
+      if (!sku || !name) {
+        showToast('SKU and Name are required');
+        return;
+      }
+
+      const duplicateOther = state.rawRows.find(
+        r => r.sku.toLowerCase() === sku.toLowerCase() && r.sku.toLowerCase() !== origSku.toLowerCase()
+      );
+      if (duplicateOther) {
+        showToast(`SKU "${sku}" already exists`);
+        return;
+      }
+
+      const updatedRow = {
+        sku,
+        productGroup,
+        name,
+        variant,
+        bikeModel,
+        price,
+        stock,
+        image
+      };
+
+      if (origSku) {
+        const idx = state.rawRows.findIndex(r => r.sku.toLowerCase() === origSku.toLowerCase());
+        if (idx !== -1) {
+          state.rawRows[idx] = updatedRow;
+        } else {
+          state.rawRows.unshift(updatedRow);
+        }
+      } else {
+        state.rawRows.unshift(updatedRow);
+      }
+
+      // Optionally sync the image across all variants in the same ProductGroup
+      if (applyImageToAll && productGroup) {
+        const pgUpper = productGroup.toUpperCase();
+        state.rawRows.forEach(r => {
+          if (String(r.productGroup || '').trim().toUpperCase() === pgUpper) {
+            r.image = image;
+          }
+        });
+      }
+
+      state.products = normalizeInventory(state.rawRows);
+      persistLocalDraft();
+      renderBikeFilters();
+      renderProducts();
+      toggleSheet('itemEditorSheet', false);
+      showToast(origSku ? `Saved ${sku} (Stock: ${stock})` : `Added ${sku}`);
+    }
+
+    function setEditorImagePreview(src) {
+      const box = document.getElementById('editImagePreviewBox');
+      const clearBtn = document.getElementById('clearItemImageBtn');
+      if (src) {
+        box.innerHTML = `<img src="${escapeHtml(src)}" alt="Preview" class="w-full h-full object-cover" onerror="this.parentElement.innerHTML='Invalid'" />`;
+        clearBtn.classList.remove('hidden');
+      } else {
+        box.textContent = 'No Img';
+        clearBtn.classList.add('hidden');
+      }
+    }
+
+    function compressImageFileToDataUrl(file, maxDim = 640, quality = 0.8) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = ev => {
+          const img = new Image();
+          img.onload = () => {
+            let { width, height } = img;
+            if (width > maxDim || height > maxDim) {
+              if (width > height) {
+                height = Math.round((height * maxDim) / width);
+                width = maxDim;
+              } else {
+                width = Math.round((width * maxDim) / height);
+                height = maxDim;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            const dataUrl = canvas.toDataURL('image/webp', quality);
+            resolve(dataUrl.startsWith('data:image/webp') ? dataUrl : canvas.toDataURL('image/jpeg', quality));
+          };
+          img.onerror = reject;
+          img.src = ev.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function openItemEditor(sku = null) {
+      const isEdit = Boolean(sku);
+      const existing = isEdit
+        ? state.rawRows.find(r => r.sku.toLowerCase() === String(sku).toLowerCase())
+        : null;
+
+      document.getElementById('itemEditorModeBadge').textContent = isEdit ? `Editing ${existing ? existing.sku : ''}` : 'New Catalog Entry';
+      document.getElementById('itemEditorTitle').textContent = isEdit ? 'Edit Item & Photo' : 'Add New Part';
+      document.getElementById('editOriginalSku').value = existing ? existing.sku : '';
+      document.getElementById('editSkuInput').value = existing ? existing.sku : '';
+      document.getElementById('editNameInput').value = existing ? existing.name : '';
+      document.getElementById('editVariantInput').value = existing ? existing.variant : '';
+      document.getElementById('editBikeModelInput').value = existing ? existing.bikeModel : 'UNIVERSAL';
+      document.getElementById('editProductGroupInput').value = existing ? existing.productGroup : '';
+      document.getElementById('editPriceInput').value = existing ? existing.price : '';
+      document.getElementById('editStockInput').value = existing ? existing.stock : 1;
+      document.getElementById('editImageUrlInput').value = existing ? existing.image : '';
+      document.getElementById('deleteItemZone').classList.toggle('hidden', !isEdit);
+
+      setEditorImagePreview(existing ? existing.image : '');
+      toggleSheet('itemEditorSheet', true);
+    }
+
+    function saveItemFromEditor(e) {
+      e.preventDefault();
+      const origSku = document.getElementById('editOriginalSku').value.trim();
+      const sku = document.getElementById('editSkuInput').value.trim();
+      const name = document.getElementById('editNameInput').value.trim();
+      const variant = sanitizeVariantLabel(document.getElementById('editVariantInput').value);
+      const bikeModel = normalizeBikeModels(document.getElementById('editBikeModelInput').value).join(' / ');
+      const rawPg = document.getElementById('editProductGroupInput').value.trim();
+      const productGroup = rawPg || suggestProductGroup(name, bikeModel);
+      const parsedPrice = parseFloat(String(document.getElementById('editPriceInput').value || '0').replace(/[^0-9.]/g, '')) || 0;
+      const price = Number.isInteger(parsedPrice) ? parsedPrice : parseFloat(parsedPrice.toFixed(2));
+      const stock = Math.max(0, parseInt(document.getElementById('editStockInput').value || '0', 10) || 0);
+      const image = document.getElementById('editImageUrlInput').value.trim();
+
+      if (!sku || !name) {
+        showToast('SKU and Name are required');
+        return;
+      }
+
+      const duplicateOther = state.rawRows.find(
+        r => r.sku.toLowerCase() === sku.toLowerCase() && r.sku.toLowerCase() !== origSku.toLowerCase()
+      );
+      if (duplicateOther) {
+        showToast(`SKU "${sku}" already exists`);
+        return;
+      }
+
+      const updatedRow = {
+        sku,
+        productGroup,
+        name,
+        variant,
+        bikeModel,
+        price,
+        stock,
+        image
+      };
+
+      if (origSku) {
+        const idx = state.rawRows.findIndex(r => r.sku.toLowerCase() === origSku.toLowerCase());
+        if (idx !== -1) {
+          state.rawRows[idx] = updatedRow;
+        } else {
+          state.rawRows.unshift(updatedRow);
+        }
+      } else {
+        state.rawRows.unshift(updatedRow);
+      }
+
+      state.products = normalizeInventory(state.rawRows);
+      persistLocalDraft();
+      renderBikeFilters();
+      renderProducts();
+      toggleSheet('itemEditorSheet', false);
+      showToast(origSku ? `Updated ${sku}` : `Added ${sku}`);
+    }
+
+    function deleteSkuFromCatalog(sku) {
+      const idx = state.rawRows.findIndex(r => r.sku.toLowerCase() === String(sku).toLowerCase());
+      if (idx === -1) return;
+      const [removed] = state.rawRows.splice(idx, 1);
+      state.products = normalizeInventory(state.rawRows);
+      persistLocalDraft();
+      renderBikeFilters();
+      renderProducts();
+      toggleSheet('itemEditorSheet', false);
+      showToast(`Deleted SKU ${removed.sku}`);
+    }
+
+    /**
+     * Safe Non-Destructive Shipment Merge (Add '+' default, Replace '=' optional)
+     */
+    function computeShipmentPreview() {
+      const previewSection = document.getElementById('shipmentPreviewSection');
+      const applyBtn = document.getElementById('applyShipmentMergeBtn');
+      const incoming = state.shipmentIncomingRows;
+
+      if (!incoming || incoming.length === 0) {
+        previewSection.classList.add('hidden');
+        applyBtn.disabled = true;
+        return null;
+      }
+
+      const updatePrice = document.getElementById('mergeUpdatePriceCheck').checked;
+      const ignoreZeroNew = document.getElementById('mergeIgnoreZeroNewCheck').checked;
+      const existingBySku = new Map();
+      state.rawRows.forEach(r => existingBySku.set(r.sku.toLowerCase(), r));
+
+      // Aggregate incoming rows by SKU in case a shipment lists the same SKU twice
+      const incomingAgg = new Map();
+      incoming.forEach((raw, idx) => {
+        const norm = normalizeRawRow(raw, idx);
+        if (!norm.sku) return;
+        const key = norm.sku.toLowerCase();
+        if (incomingAgg.has(key)) {
+          const prev = incomingAgg.get(key);
+          prev.stock += norm.stock;
+          if (norm.price > 0) prev.price = norm.price;
+        } else {
+          incomingAgg.set(key, { ...norm });
+        }
+      });
+
+      const diffs = [];
+      let updatedCount = 0;
+      let newCount = 0;
+      const touchedKeys = new Set();
+
+      incomingAgg.forEach((inc, key) => {
+        const existing = existingBySku.get(key);
+        if (existing) {
+          touchedKeys.add(key);
+          updatedCount++;
+          const newStock = state.mergeStockMode === 'add'
+            ? existing.stock + inc.stock
+            : inc.stock;
+          diffs.push({
+            type: 'UPDATED',
+            sku: existing.sku,
+            name: existing.name,
+            oldStock: existing.stock,
+            newStock,
+            newPrice: updatePrice && inc.price > 0 ? inc.price : existing.price,
+            incomingRow: inc
+          });
+        } else {
+          if (ignoreZeroNew && inc.stock <= 0) return;
+          newCount++;
+          diffs.push({
+            type: 'NEW',
+            sku: inc.sku,
+            name: inc.name,
+            oldStock: 0,
+            newStock: inc.stock,
+            newPrice: inc.price,
+            incomingRow: inc
+          });
+        }
+      });
+
+      const untouchedCount = Math.max(0, state.rawRows.length - touchedKeys.size);
+
+      document.getElementById('mergeStatUpdated').textContent = updatedCount;
+      document.getElementById('mergeStatNew').textContent = newCount;
+      document.getElementById('mergeStatUntouched').textContent = untouchedCount;
+
+      const tbody = document.getElementById('shipmentPreviewBody');
+      tbody.innerHTML = diffs.map(d => `
+        <tr>
+          <td class="py-1.5 px-2.5">
+            <p class="font-mono font-bold text-slate-900">${escapeHtml(d.sku)}</p>
+            <p class="text-[10px] text-slate-500 truncate max-w-[175px]">${escapeHtml(d.name)}</p>
+          </td>
+          <td class="py-1.5 px-2 text-right font-mono font-extrabold">
+            ${d.type === 'UPDATED' ? `<span class="text-slate-400">${d.oldStock} →</span> <span class="text-[#0066FF]">${d.newStock}</span>` : `<span class="text-emerald-700">+${d.newStock}</span>`}
+          </td>
+          <td class="py-1.5 px-2.5 text-right">
+            <span class="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold ${
+              d.type === 'UPDATED'
+                ? 'bg-blue-50 text-[#0066FF] border border-blue-200'
+                : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+            }">
+              ${d.type}
+            </span>
+          </td>
+        </tr>
+      `).join('');
+
+      previewSection.classList.remove('hidden');
+      applyBtn.disabled = diffs.length === 0;
+      return diffs;
+    }
+
+    function applyShipmentMerge() {
+      const diffs = computeShipmentPreview();
+      if (!diffs || diffs.length === 0) return;
+
+      // Save snapshot for 1-click Undo
+      state.lastMergeSnapshot = JSON.parse(JSON.stringify(state.rawRows));
+
+      const updatePrice = document.getElementById('mergeUpdatePriceCheck').checked;
+      const bySku = new Map();
+      state.rawRows.forEach(r => bySku.set(r.sku.toLowerCase(), r));
+
+      diffs.forEach(d => {
+        const key = d.sku.toLowerCase();
+        const existing = bySku.get(key);
+        if (existing) {
+          existing.stock = Math.max(0, d.newStock);
+          if (updatePrice && d.incomingRow.price > 0) {
+            existing.price = d.incomingRow.price;
+          }
+        } else {
+          state.rawRows.push({
+            ...d.incomingRow,
+            stock: Math.max(0, d.newStock)
+          });
+        }
+      });
+
+      state.products = normalizeInventory(state.rawRows);
+      persistLocalDraft();
+      renderBikeFilters();
+      renderProducts();
+
+      state.shipmentIncomingRows = [];
+      document.getElementById('shipmentFileNameLabel').textContent = 'Select Shipment Sheet (.csv, .xls, .xlsx)';
+      document.getElementById('shipmentPreviewSection').classList.add('hidden');
+      document.getElementById('applyShipmentMergeBtn').disabled = true;
+
+      toggleSheet('shipmentMergeSheet', false);
+      showToast(`Merged ${diffs.length} shipment items safely`);
+    }
+
+    function exportCurrentInventoryCSV() {
+      const escapeCell = val => {
+        const str = String(val ?? '');
+        return /[",\r\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+      };
+
+      const header = 'SKU,ProductGroup,Name,Variant,BikeModel,Price,Stock,Image';
+      const lines = state.rawRows.map(r => {
+        const cleanVariant = sanitizeVariantLabel(r.variant);
+        const cleanPrice = String(r.price ?? 0).replace(/,/g, '');
+        return [
+          r.sku,
+          r.productGroup,
+          r.name,
+          cleanVariant,
+          r.bikeModel,
+          cleanPrice,
+          Math.max(0, Number(r.stock) || 0),
+          r.image || ''
+        ].map(escapeCell).join(',');
+      });
+
+      const csvContent = '\uFEFF' + [header, ...lines].join('\r\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'inventory.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`Exported inventory.csv (${state.rawRows.length} rows)`);
+    }
+
+    /**
+     * =========================================================================
+     * 10. INITIALIZATION
+     * =========================================================================
+     */
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('brandTitle').textContent = CONFIG.storeName;
+      setupPWAManifestAndIcons();
+      setupA2HSPrompt();
+
+      const searchInput = document.getElementById('searchInput');
+      const clearSearchBtn = document.getElementById('clearSearchBtn');
+
+      searchInput.addEventListener('input', e => {
+        state.searchQuery = e.target.value;
+        clearSearchBtn.classList.toggle('hidden', !state.searchQuery);
+        renderProducts();
+      });
+
+      clearSearchBtn.addEventListener('click', () => {
+        state.searchQuery = '';
+        searchInput.value = '';
+        clearSearchBtn.classList.add('hidden');
+        renderProducts();
+      });
+
+      const inStockToggle = document.getElementById('inStockToggle');
+      const inStockDot = document.getElementById('inStockDot');
+
+      const setInStockVisual = active => {
+        inStockToggle.setAttribute('aria-pressed', String(active));
+        if (active) {
+          inStockToggle.classList.add('bg-emerald-50', 'text-emerald-800', 'border-emerald-300');
+          inStockToggle.classList.remove('bg-white', 'text-slate-700', 'border-[#E2E8F0]');
+          inStockDot.classList.add('bg-[#10B981]');
+          inStockDot.classList.remove('bg-slate-300');
+        } else {
+          inStockToggle.classList.remove('bg-emerald-50', 'text-emerald-800', 'border-emerald-300');
+          inStockToggle.classList.add('bg-white', 'text-slate-700', 'border-[#E2E8F0]');
+          inStockDot.classList.remove('bg-[#10B981]');
+          inStockDot.classList.add('bg-slate-300');
+        }
+      };
+
+      inStockToggle.addEventListener('click', () => {
+        state.inStockOnly = !state.inStockOnly;
+        setInStockVisual(state.inStockOnly);
+        renderProducts();
+      });
+
+      const resetFilters = () => {
+        state.searchQuery = '';
+        state.selectedBike = 'All';
+        state.inStockOnly = false;
+        searchInput.value = '';
+        clearSearchBtn.classList.add('hidden');
+        setInStockVisual(false);
+        renderBikeFilters();
+        renderProducts();
+      };
+
+      document.getElementById('resetFiltersBtn').addEventListener('click', resetFilters);
+      document.getElementById('emptyResetBtn').addEventListener('click', resetFilters);
+
+      // Sheets
+      document.getElementById('openCartBtn').addEventListener('click', () => toggleSheet('cartSheet', true));
+      document.getElementById('floatingCartBtn').addEventListener('click', () => toggleSheet('cartSheet', true));
+      document.getElementById('closeCartBtn').addEventListener('click', () => toggleSheet('cartSheet', false));
+      document.getElementById('cartBackdrop').addEventListener('click', () => toggleSheet('cartSheet', false));
+
+      document.getElementById('clearCartBtn').addEventListener('click', () => {
+        state.cart = [];
+        updateCartUI();
+        renderProducts();
+      });
+
+      document.getElementById('proceedTransferBtn').addEventListener('click', () => {
+        state.checkoutMode = 'cart';
+        openCheckoutModal();
+      });
+
+      document.getElementById('closeDetailBtn').addEventListener('click', () => toggleSheet('detailSheet', false));
+      document.getElementById('detailBackdrop').addEventListener('click', () => toggleSheet('detailSheet', false));
+
+      document.getElementById('closeCheckoutBtn').addEventListener('click', () => toggleSheet('checkoutSheet', false));
+      document.getElementById('checkoutBackdrop').addEventListener('click', () => toggleSheet('checkoutSheet', false));
+
+      document.getElementById('closeInstallBtn').addEventListener('click', () => toggleSheet('installSheet', false));
+      document.getElementById('installBackdrop').addEventListener('click', () => toggleSheet('installSheet', false));
+
+      document.getElementById('openCsvToolBtn').addEventListener('click', () => toggleSheet('csvToolSheet', true));
+      document.getElementById('closeCsvToolBtn').addEventListener('click', () => toggleSheet('csvToolSheet', false));
+      document.getElementById('csvToolBackdrop').addEventListener('click', () => toggleSheet('csvToolSheet', false));
+      document.getElementById('downloadSampleCsvBtn').addEventListener('click', downloadSampleCSV);
+
+      // Admin Portal Unlock / Lock / Editor / Shipment Merge Wiring
+      const openAdminAuthOrToggle = () => {
+        if (state.isAdmin) {
+          document.getElementById('adminToolbar').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          return;
+        }
+        document.getElementById('adminPasswordInput').value = '';
+        document.getElementById('adminAuthError').classList.add('hidden');
+        toggleSheet('adminAuthSheet', true);
+        setTimeout(() => document.getElementById('adminPasswordInput').focus(), 180);
+      };
+
+      document.getElementById('adminHeaderBtn').addEventListener('click', openAdminAuthOrToggle);
+      document.getElementById('footerAdminBtn').addEventListener('click', openAdminAuthOrToggle);
+      document.getElementById('closeAdminAuthBtn').addEventListener('click', () => toggleSheet('adminAuthSheet', false));
+      document.getElementById('adminAuthBackdrop').addEventListener('click', () => toggleSheet('adminAuthSheet', false));
+
+      document.getElementById('adminAuthForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const entered = document.getElementById('adminPasswordInput').value;
+        if (entered === CONFIG.adminPassword) {
+          state.isAdmin = true;
+          toggleSheet('adminAuthSheet', false);
+          updateAdminUI();
+          renderProducts();
+          showToast('Admin Edit Mode Unlocked');
+        } else {
+          document.getElementById('adminAuthError').classList.remove('hidden');
+        }
+      });
+
+      document.getElementById('lockAdminBtn').addEventListener('click', () => {
+        state.isAdmin = false;
+        updateAdminUI();
+        renderProducts();
+        showToast('Admin Mode Locked');
+      });
+
+      document.getElementById('adminAddItemBtn').addEventListener('click', () => openItemEditor(null));
+      document.getElementById('closeItemEditorBtn').addEventListener('click', () => toggleSheet('itemEditorSheet', false));
+      document.getElementById('itemEditorBackdrop').addEventListener('click', () => toggleSheet('itemEditorSheet', false));
+      document.getElementById('itemEditorForm').addEventListener('submit', saveItemFromEditor);
+
+      document.getElementById('editImageUrlInput').addEventListener('input', e => {
+        setEditorImagePreview(e.target.value.trim());
+      });
+
+      document.getElementById('clearItemImageBtn').addEventListener('click', () => {
+        document.getElementById('editImageUrlInput').value = '';
+        setEditorImagePreview('');
+      });
+
+      document.getElementById('editImageFileInput').addEventListener('change', async e => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          const dataUrl = await compressImageFileToDataUrl(file);
+          document.getElementById('editImageUrlInput').value = dataUrl;
+          setEditorImagePreview(dataUrl);
+          showToast('Photo attached & optimized');
+        } catch (_) {
+          showToast('Could not read selected photo');
+        }
+        e.target.value = '';
+      });
+
+      document.getElementById('deleteSingleSkuBtn').addEventListener('click', () => {
+        const origSku = document.getElementById('editOriginalSku').value;
+        if (origSku) deleteSkuFromCatalog(origSku);
+      });
+
+      document.getElementById('adminExportCsvBtn').addEventListener('click', exportCurrentInventoryCSV);
+
+      document.getElementById('resetLocalDraftBtn').addEventListener('click', () => {
+        localStorage.removeItem(CONFIG.localStorageKey);
+        state.hasLocalDraft = false;
+        state.lastMergeSnapshot = null;
+        loadCatalog();
+        showToast('Local draft cleared — reloaded live catalog');
+      });
+
+      // Shipment Merge Modal Wiring
+      document.getElementById('adminShipmentBtn').addEventListener('click', () => {
+        toggleSheet('shipmentMergeSheet', true);
+      });
+      document.getElementById('closeShipmentMergeBtn').addEventListener('click', () => toggleSheet('shipmentMergeSheet', false));
+      document.getElementById('shipmentMergeBackdrop').addEventListener('click', () => toggleSheet('shipmentMergeSheet', false));
+
+      const setMergeStockMode = mode => {
+        state.mergeStockMode = mode;
+        const addBtn = document.getElementById('mergeStockAddBtn');
+        const repBtn = document.getElementById('mergeStockReplaceBtn');
+        if (mode === 'add') {
+          addBtn.className = 'tactile py-2 px-2.5 rounded-xl border text-[11px] font-extrabold bg-[#0066FF] text-white border-[#0066FF] shadow-2xs';
+          repBtn.className = 'tactile py-2 px-2.5 rounded-xl border text-[11px] font-bold bg-white text-slate-700 border-slate-200';
+        } else {
+          repBtn.className = 'tactile py-2 px-2.5 rounded-xl border text-[11px] font-extrabold bg-[#0066FF] text-white border-[#0066FF] shadow-2xs';
+          addBtn.className = 'tactile py-2 px-2.5 rounded-xl border text-[11px] font-bold bg-white text-slate-700 border-slate-200';
+        }
+        computeShipmentPreview();
+      };
+
+      document.getElementById('mergeStockAddBtn').addEventListener('click', () => setMergeStockMode('add'));
+      document.getElementById('mergeStockReplaceBtn').addEventListener('click', () => setMergeStockMode('replace'));
+      document.getElementById('mergeUpdatePriceCheck').addEventListener('change', computeShipmentPreview);
+      document.getElementById('mergeIgnoreZeroNewCheck').addEventListener('change', computeShipmentPreview);
+
+      document.getElementById('shipmentFileInput').addEventListener('change', e => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = ev => {
+          try {
+            let rows = [];
+            if (typeof XLSX !== 'undefined') {
+              const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
+              const sheetName =
+                wb.SheetNames.find(s => s.trim().toLowerCase() === 'inventory export') ||
+                wb.SheetNames[0];
+              rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { defval: '' });
+            } else {
+              const text = new TextDecoder().decode(ev.target.result);
+              rows = parseCSV(text);
+            }
+            if (rows.length > 0) {
+              state.shipmentIncomingRows = rows;
+              document.getElementById('shipmentFileNameLabel').textContent = `${file.name} (${rows.length} rows)`;
+              computeShipmentPreview();
+            } else {
+              showToast('Shipment file is empty');
+            }
+          } catch (_) {
+            showToast('Failed to read shipment file');
+          }
+        };
+        reader.readAsArrayBuffer(file);
+        e.target.value = '';
+      });
+
+      document.getElementById('applyShipmentMergeBtn').addEventListener('click', applyShipmentMerge);
+
+      document.getElementById('undoMergeBannerBtn').addEventListener('click', () => {
+        if (!state.lastMergeSnapshot) return;
+        state.rawRows = state.lastMergeSnapshot;
+        state.lastMergeSnapshot = null;
+        state.products = normalizeInventory(state.rawRows);
+        persistLocalDraft();
+        renderBikeFilters();
+        renderProducts();
+        showToast('Reverted last shipment merge');
+      });
+
+      document.getElementById('csvFileInput').addEventListener('change', e => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = ev => {
+          const rows = parseCSV(ev.target.result);
+          if (rows.length > 0) {
+            state.cart = [];
+            updateCartUI();
+            applyCatalogData(rows, file.name, state.isAdmin);
+            toggleSheet('csvToolSheet', false);
+            showToast(`Loaded ${rows.length} rows`);
+          } else {
+            showToast('Invalid or empty CSV');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      updateCartUI();
+      loadCatalog();
+    });
+  </script>
+</body>
+</html>

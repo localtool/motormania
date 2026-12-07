@@ -270,7 +270,7 @@
           </div>
 
           <div class="flex items-center justify-between pt-1 border-t border-slate-800 text-[10px] text-slate-400">
-            <span>Tap ✎ Edit on any card to update stock, price, variants &amp; photos</span>
+            <span>Export CSV &amp; upload to GitHub to publish live</span>
             <button id="resetLocalDraftBtn" type="button" class="tactile font-bold text-rose-400 hover:text-rose-300 underline">
               Reset Local Draft
             </button>
@@ -828,17 +828,6 @@
             </div>
           </div>
 
-          <!-- Other Variants in Same Product Group Switcher -->
-          <div id="editSiblingVariantsZone" class="hidden p-3 rounded-2xl bg-blue-50/60 border border-blue-200/80 space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="text-[11px] font-extrabold text-slate-800">Variants in this Product Group</span>
-              <button type="button" id="addVariantToGroupBtn" class="tactile px-2.5 py-1 rounded-full bg-[#0066FF] text-white text-[10px] font-extrabold">
-                + Add Variant
-              </button>
-            </div>
-            <div id="editSiblingVariantsList" class="flex flex-wrap gap-1.5"></div>
-          </div>
-
           <!-- Image Manager (URL or Device Photo Upload) -->
           <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
             <div class="flex items-center justify-between">
@@ -868,11 +857,6 @@
                 />
               </div>
             </div>
-
-            <label id="applyImageAllVariantsWrap" class="hidden flex items-center gap-2 pt-1 border-t border-slate-200/80 cursor-pointer select-none">
-              <input id="applyImageAllVariantsCheck" type="checkbox" checked class="w-4 h-4 rounded text-[#0066FF] border-slate-300" />
-              <span class="text-[11px] font-semibold text-slate-700">Apply this image to all variants of this product</span>
-            </label>
           </div>
 
           <div id="deleteItemZone" class="hidden pt-2 border-t border-slate-100 flex items-center justify-between">
@@ -1934,7 +1918,7 @@
                   state.isAdmin
                     ? `<div class="inline-flex items-center gap-1 bg-slate-100 border border-slate-200 rounded-full px-1 py-0.5">
                         <button type="button" data-admin-stock-sku="${escapeHtml(activeVar.sku)}" data-admin-stock-delta="-1" class="tactile admin-stock-btn w-5 h-5 rounded-full bg-white text-slate-700 font-extrabold text-[11px] flex items-center justify-center shadow-2xs">−</button>
-                        <button type="button" data-admin-edit-sku="${escapeHtml(activeVar.sku)}" title="Tap to type exact stock" class="tactile admin-direct-sku-btn text-[10px] font-mono font-extrabold text-[#0066FF] underline px-1">${activeVar.stock}</button>
+                        <span class="text-[10px] font-mono font-extrabold text-slate-700 px-0.5">${activeVar.stock}</span>
                         <button type="button" data-admin-stock-sku="${escapeHtml(activeVar.sku)}" data-admin-stock-delta="1" class="tactile admin-stock-btn w-5 h-5 rounded-full bg-slate-900 text-white font-extrabold text-[11px] flex items-center justify-center shadow-2xs">+</button>
                       </div>`
                     : ''
@@ -2002,14 +1986,7 @@
           if (!prod) return;
           const vIdx = state.selectedVariants[prod.id] || 0;
           const activeVar = prod.variants[vIdx] || prod.variants[0];
-          openItemEditor(activeVar.sku, prod.id);
-        });
-      });
-
-      grid.querySelectorAll('.admin-direct-sku-btn').forEach(btn => {
-        btn.addEventListener('click', e => {
-          e.stopPropagation();
-          openItemEditor(btn.getAttribute('data-admin-edit-sku'));
+          openItemEditor(activeVar.sku);
         });
       });
 
@@ -2141,7 +2118,7 @@
       if (detailEditBtn) {
         detailEditBtn.addEventListener('click', () => {
           toggleSheet('detailSheet', false);
-          openItemEditor(activeVar.sku, prod.id);
+          openItemEditor(activeVar.sku);
         });
       }
 
@@ -2470,230 +2447,12 @@
     }
 
     function adjustAdminSkuStock(sku, delta) {
-      const targetSku = String(sku || '').trim().toLowerCase();
-      const idx = state.rawRows.findIndex(r => String(r.sku || '').trim().toLowerCase() === targetSku);
-      if (idx === -1) {
-        showToast('Could not locate SKU row — try ✎ Edit');
-        return;
-      }
+      const idx = state.rawRows.findIndex(r => r.sku.toLowerCase() === String(sku).toLowerCase());
+      if (idx === -1) return;
       state.rawRows[idx].stock = Math.max(0, (Number(state.rawRows[idx].stock) || 0) + delta);
       state.products = normalizeInventory(state.rawRows);
       persistLocalDraft();
       renderProducts();
-    }
-
-    function setEditorImagePreview(src) {
-      const box = document.getElementById('editImagePreviewBox');
-      const clearBtn = document.getElementById('clearItemImageBtn');
-      if (src) {
-        box.innerHTML = `<img src="${escapeHtml(src)}" alt="Preview" class="w-full h-full object-cover" onerror="this.parentElement.innerHTML='Invalid'" />`;
-        clearBtn.classList.remove('hidden');
-      } else {
-        box.textContent = 'No Img';
-        clearBtn.classList.add('hidden');
-      }
-    }
-
-    function compressImageFileToDataUrl(file, maxDim = 640, quality = 0.8) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = ev => {
-          const img = new Image();
-          img.onload = () => {
-            let { width, height } = img;
-            if (width > maxDim || height > maxDim) {
-              if (width > height) {
-                height = Math.round((height * maxDim) / width);
-                width = maxDim;
-              } else {
-                width = Math.round((width * maxDim) / height);
-                height = maxDim;
-              }
-            }
-            const canvas = document.createElement('canvas');
-            canvas.width = width;
-            canvas.height = height;
-            const ctx = canvas.getContext('2d');
-            ctx.drawImage(img, 0, 0, width, height);
-            const dataUrl = canvas.toDataURL('image/webp', quality);
-            resolve(dataUrl.startsWith('data:image/webp') ? dataUrl : canvas.toDataURL('image/jpeg', quality));
-          };
-          img.onerror = reject;
-          img.src = ev.target.result;
-        };
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
-      });
-    }
-
-    function findRawRowForEdit(sku, prodId = null) {
-      const normSku = String(sku || '').trim().toLowerCase();
-      if (normSku) {
-        const byExactSku = state.rawRows.find(r => String(r.sku || '').trim().toLowerCase() === normSku);
-        if (byExactSku) return byExactSku;
-
-        // Handle pipe-delimited variant SKUs like "10001-RED" -> base SKU "10001"
-        const baseSku = normSku.replace(/-[^-]+$/, '');
-        if (baseSku && baseSku !== normSku) {
-          const byBaseSku = state.rawRows.find(r => String(r.sku || '').trim().toLowerCase() === baseSku);
-          if (byBaseSku) return byBaseSku;
-        }
-      }
-
-      if (prodId) {
-        const prod = state.products.find(p => p.id === prodId);
-        if (prod) {
-          const byName = state.rawRows.find(
-            r => String(r.name || '').trim().toUpperCase() === prod.name.trim().toUpperCase()
-          );
-          if (byName) return byName;
-        }
-      }
-      return null;
-    }
-
-    function openItemEditor(sku = null, prodId = null, prefillTemplate = null) {
-      const existing = sku || prodId ? findRawRowForEdit(sku, prodId) : null;
-      const isEdit = Boolean(existing);
-      const source = existing || prefillTemplate || null;
-
-      document.getElementById('itemEditorModeBadge').textContent = isEdit
-        ? `Editing SKU ${existing.sku}`
-        : prefillTemplate
-          ? 'New Variant in Group'
-          : 'New Catalog Entry';
-      document.getElementById('itemEditorTitle').textContent = isEdit ? 'Edit Item, Stock & Photo' : 'Add New Part';
-      document.getElementById('editOriginalSku').value = isEdit ? existing.sku : '';
-      document.getElementById('editSkuInput').value = isEdit ? existing.sku : '';
-      document.getElementById('editNameInput').value = source ? source.name : '';
-      document.getElementById('editVariantInput').value = isEdit ? existing.variant : '';
-      document.getElementById('editBikeModelInput').value = source ? source.bikeModel : 'UNIVERSAL';
-      document.getElementById('editProductGroupInput').value = source ? source.productGroup : '';
-      document.getElementById('editPriceInput').value = source ? source.price : '';
-      document.getElementById('editStockInput').value = isEdit ? existing.stock : 1;
-      document.getElementById('editImageUrlInput').value = source ? source.image : '';
-      document.getElementById('deleteItemZone').classList.toggle('hidden', !isEdit);
-
-      // Populate sibling variants switcher if this product group has multiple SKUs
-      const siblingZone = document.getElementById('editSiblingVariantsZone');
-      const siblingList = document.getElementById('editSiblingVariantsList');
-      const applyAllWrap = document.getElementById('applyImageAllVariantsWrap');
-      const groupKey = source && source.productGroup ? source.productGroup.trim().toUpperCase() : '';
-      const siblings = groupKey
-        ? state.rawRows.filter(r => String(r.productGroup || '').trim().toUpperCase() === groupKey)
-        : [];
-
-      if (source && (siblings.length > 0 || isEdit)) {
-        siblingZone.classList.remove('hidden');
-        applyAllWrap.classList.toggle('hidden', siblings.length <= 1);
-        siblingList.innerHTML = siblings.map(sib => {
-          const isCurrent = isEdit && sib.sku.toLowerCase() === existing.sku.toLowerCase();
-          const label = sib.variant || 'Standard';
-          return `
-            <button
-              type="button"
-              data-switch-sku="${escapeHtml(sib.sku)}"
-              class="tactile sibling-var-btn px-2.5 py-1 rounded-full text-[11px] font-bold border ${
-                isCurrent
-                  ? 'bg-[#0066FF] text-white border-[#0066FF]'
-                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-              }"
-            >
-              ${escapeHtml(label)} (${sib.stock})
-            </button>
-          `;
-        }).join('');
-
-        siblingList.querySelectorAll('.sibling-var-btn').forEach(btn => {
-          btn.addEventListener('click', () => {
-            openItemEditor(btn.getAttribute('data-switch-sku'));
-          });
-        });
-
-        document.getElementById('addVariantToGroupBtn').onclick = () => {
-          openItemEditor(null, null, {
-            name: source.name,
-            bikeModel: source.bikeModel,
-            productGroup: source.productGroup || suggestProductGroup(source.name, source.bikeModel),
-            price: source.price,
-            image: document.getElementById('editImageUrlInput').value.trim() || source.image
-          });
-        };
-      } else {
-        siblingZone.classList.add('hidden');
-        applyAllWrap.classList.add('hidden');
-      }
-
-      setEditorImagePreview(source ? source.image : '');
-      toggleSheet('itemEditorSheet', true);
-    }
-
-    function saveItemFromEditor(e) {
-      e.preventDefault();
-      const origSku = document.getElementById('editOriginalSku').value.trim();
-      const sku = document.getElementById('editSkuInput').value.trim();
-      const name = document.getElementById('editNameInput').value.trim();
-      const variant = sanitizeVariantLabel(document.getElementById('editVariantInput').value);
-      const bikeModel = normalizeBikeModels(document.getElementById('editBikeModelInput').value).join(' / ');
-      const rawPg = document.getElementById('editProductGroupInput').value.trim();
-      const productGroup = rawPg || suggestProductGroup(name, bikeModel);
-      const parsedPrice = parseFloat(String(document.getElementById('editPriceInput').value || '0').replace(/[^0-9.]/g, '')) || 0;
-      const price = Number.isInteger(parsedPrice) ? parsedPrice : parseFloat(parsedPrice.toFixed(2));
-      const stock = Math.max(0, parseInt(document.getElementById('editStockInput').value || '0', 10) || 0);
-      const image = document.getElementById('editImageUrlInput').value.trim();
-      const applyImageToAll = document.getElementById('applyImageAllVariantsCheck').checked;
-
-      if (!sku || !name) {
-        showToast('SKU and Name are required');
-        return;
-      }
-
-      const duplicateOther = state.rawRows.find(
-        r => r.sku.toLowerCase() === sku.toLowerCase() && r.sku.toLowerCase() !== origSku.toLowerCase()
-      );
-      if (duplicateOther) {
-        showToast(`SKU "${sku}" already exists`);
-        return;
-      }
-
-      const updatedRow = {
-        sku,
-        productGroup,
-        name,
-        variant,
-        bikeModel,
-        price,
-        stock,
-        image
-      };
-
-      if (origSku) {
-        const idx = state.rawRows.findIndex(r => r.sku.toLowerCase() === origSku.toLowerCase());
-        if (idx !== -1) {
-          state.rawRows[idx] = updatedRow;
-        } else {
-          state.rawRows.unshift(updatedRow);
-        }
-      } else {
-        state.rawRows.unshift(updatedRow);
-      }
-
-      // Optionally sync the image across all variants in the same ProductGroup
-      if (applyImageToAll && productGroup) {
-        const pgUpper = productGroup.toUpperCase();
-        state.rawRows.forEach(r => {
-          if (String(r.productGroup || '').trim().toUpperCase() === pgUpper) {
-            r.image = image;
-          }
-        });
-      }
-
-      state.products = normalizeInventory(state.rawRows);
-      persistLocalDraft();
-      renderBikeFilters();
-      renderProducts();
-      toggleSheet('itemEditorSheet', false);
-      showToast(origSku ? `Saved ${sku} (Stock: ${stock})` : `Added ${sku}`);
     }
 
     function setEditorImagePreview(src) {
